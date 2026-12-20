@@ -1,10 +1,10 @@
-/* Olympus X 0.2.0. JEFIT exercise order, sets and repetition ranges.
+/* Olympus X 0.3.0. JEFIT exercise order, sets and repetition ranges.
    Fourth column = editable timer preset in seconds (not a JEFIT target).
    Fifth column = equipment illustration. No personal measurements here. */
 const OX = (() => {
   const plans = {
     rehab: {title:'Rehab', days:[
-      ['Día 1', [
+      ['Day 1', [
         ['Band External Rotation',3,20,60,'band'],
         ['Band Pull-Aparts',3,20,60,'band'],
         ['Trap Bar Deadlift',4,25,180,'hex'],
@@ -14,7 +14,7 @@ const OX = (() => {
         ['Dumbbell Lateral Raise',3,25,75,'db'],
         ['Cable Rope Overhead Tricep Extension',3,25,75,'cable']
       ]],
-      ['Día 2', [
+      ['Day 2', [
         ['Cable Internal Rotation',3,20,60,'cable'],
         ['Band Y T W Raises',3,20,60,'band'],
         ['Cable Mid Chest Crossover',4,25,90,'cable'],
@@ -24,7 +24,7 @@ const OX = (() => {
         ['Cable Tricep Pushdown (Rope)',4,25,75,'cable'],
         ['EZ Bar Curl',4,25,75,'bar']
       ]],
-      ['Día 3', [
+      ['Day 3', [
         ['Band External Rotation',3,20,60,'band'],
         ['Band Pull-Aparts',3,20,60,'band'],
         ['Cable Lat Pulldown (Wide Grip)',4,25,120,'cable'],
@@ -34,7 +34,7 @@ const OX = (() => {
         ['Barbell Skull Crusher (Reverse Grip)',4,25,90,'bar'],
         ['Dumbbell Alternating Hammer Curl',4,25,75,'db']
       ]],
-      ['Día 4', [
+      ['Day 4', [
         ['Cable Internal Rotation',3,20,60,'cable'],
         ['Band Y T W Raises',3,20,60,'band'],
         ['Dumbbell Press (Close Grip)',4,25,120,'db'],
@@ -45,7 +45,7 @@ const OX = (() => {
         ['Cable Tricep Pushdown (Rope)',4,25,75,'cable']
       ]]
     ]},
-    strength: {title:'Fuerza', days:[
+    strength: {title:'Strength', days:[
       ['Push', [
         ['Barbell Bench Press',5,'5–20',150,'bar'],
         ['Barbell Shoulder Press',3,10,120,'bar'],
@@ -70,7 +70,7 @@ const OX = (() => {
         ['Machine Calf Raise',4,20,75,'leg']
       ]]
     ]},
-    hyper: {title:'Hipertrofia', days:[
+    hyper: {title:'Hypertrophy', days:[
       ['Push', [
         ['Dumbbell Incline Bench Press',4,15,120,'db'],
         ['Barbell Bench Press',4,'5–20',150,'bar'],
@@ -98,7 +98,7 @@ const OX = (() => {
         ['Machine Calf Raise',4,20,75,'leg']
       ]]
     ]},
-    base:{title:'Calibración',days:[['Upper',[
+    base:{title:'Calibration',days:[['Upper',[
       ['Smith Incline Press',3,'8–12',150,'bar'],
       ['Lat Pulldown',3,'8–12',120,'cable'],
       ['Cable Lateral Raise',3,'12–20',75,'cable'],

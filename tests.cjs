@@ -1,4 +1,3 @@
-
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -60,3 +59,66 @@ const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest')
 for(const name of [manifest.start_url,...manifest.icons.map(i=>i.src),'plans.js','app.js','styles.css','sw.js','olympus.webp'])assert(fs.existsSync(path.join(root,name)),name);
 console.log('OK: '+cases.length+' routines, '+total+' sets, '+rests+' timers, backup, partial, legacy, input validation, icons');
 
+
+// All movements, including the week 0 list, must have usable animation
+// frames in both cameras. Test the rendering path without a DOM or npm.
+const guides=require('./guides.js');
+const names=new Set(Object.values(list).flatMap(day=>day.items.map(x=>x.name)));
+assert.equal(names.size,47);
+assert.deepEqual(new Set(Object.keys(guides.library)),names);
+const canvas={width:180,height:96,getContext(){
+  return {createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+    putImageData:img=>{canvas.buffer=Buffer.from(img.data)}};
+}};
+function image(guide,t,alt){
+  guides.draw(canvas,guide,t,alt);
+  assert.ok(canvas.buffer.some(v=>v!==0),guide.name);
+  return canvas.buffer;
+}
+const distance=(a,b)=>Math.hypot(...a.map((n,i)=>n-b[i]));
+for(const name of names){
+  const guide=guides.library[name];
+  assert(guide.move&&guide.setup&&guide.seconds>0,name);
+  const first=image(guide,0,false),mid=image(guide,.246,false),other=image(guide,.246,true);
+  assert(!first.equals(mid),name+' must move');
+  assert(!mid.equals(other),name+' must have two angles');
+  const start=guides.pose(guide.key,0),end=guides.pose(guide.key,1);
+  for(let j=0;j<start.bounds.length;j++)assert(distance(start.bounds[j],end.bounds[j])<1e-5,name+' loop');
+  for(let j=0;j<=48;j++){
+    const body=guides.pose(guide.key,j/48);
+    assert(body.bounds.flat().every(Number.isFinite),name);
+    for(const {A,E,B} of body.arms){
+      assert(Math.abs(distance(A,E)-.31)<.022,name+' upper arm');
+      assert(Math.abs(distance(E,B)-.33)<.022,name+' forearm');
+    }
+    for(const {hip,knee,foot} of body.legs){
+      assert(Math.abs(distance(hip,knee)-.43)<.022,name+' thigh');
+      assert(Math.abs(distance(knee,foot)-.43)<.022,name+' shin');
+    }
+  }
+}
+for(const move of ['internal','external']){
+  const arm=t=>guides.pose(move,t).arms[1];
+  for(let j=0;j<=24;j++){
+    const a=arm(j/24);
+    assert.deepEqual(a.E,arm(0).E);
+    assert.equal(a.E[1],a.B[1]);
+  }
+  assert.equal(arm(.5).B[0]>arm(0).B[0],move==='external');
+}
+const page=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const worker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+assert.equal(manifest.lang,'en');
+assert.match(page,/<html lang="en">/);
+assert.match(page,/guides\.js\?v=030/);
+for(const [,filename] of page.matchAll(/(?:href|src)="([^"]+)"/g)){
+  assert(worker.includes("'./"+filename+"'"),filename+' offline');
+  assert(fs.existsSync(path.join(root,filename.split('?')[0])));
+}
+assert.match(worker,/v0\.3\.0/);
+assert.match(source,/olympusX\.v2/);
+for(const version of ['0.2.0','0.3.0']){
+  const restored=parse(JSON.stringify({app:'olympus-x',version,data:s}));
+  assert.equal(restored.sessions.length,s.sessions.length);
+}
+console.log('OK: English interface, '+names.size+' exercise guides, both cameras, joint checks, offline manifest, v0.2 and v0.3 backups');

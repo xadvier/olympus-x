@@ -1,4 +1,3 @@
-
 'use strict';
 const {plans,list,items,sum,count,complete,nextExercise,pending}=OX;
 const $=id=>document.getElementById(id);
@@ -7,9 +6,10 @@ const pad=n=>String(n).padStart(2,'0');
 const clock=s=>`${pad(Math.floor(s/60))}:${pad(s%60)}`;
 const dayKey=date=>{let d=new Date(date);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const nowDay=()=>dayKey(Date.now());
-const dateLabel=d=>new Date(d).toLocaleDateString('es-PR',{day:'numeric',month:'short',year:'numeric'});
-const monthLabel=m=>new Date(m+'-01T12:00').toLocaleDateString('es-PR',{month:'long',year:'numeric'}).replace(' de ',' ');
+const dateLabel=d=>new Date(d).toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric'});
+const monthLabel=m=>new Date(m+'-01T12:00').toLocaleDateString('en-US',{month:'long',year:'numeric'});
 const glyphs={
+pause:'M8 5v14M16 5v14',view:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
 home:'M3 10 12 3 21 10V20a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1z',
 db:'m6.5 14.5 8-8m-5 11 8-8M3 12l9 9m0-18 9 9M5 10l9 9M10 5l9 9M1.5 15.5l7 7m7-21 7 7M5 19l-1 1M19 5l1-1',
 progress:'M4 20V13M10 20v-7m6 7V8m5 12V4M3 9l5-4 4 3 5-6',
@@ -34,10 +34,10 @@ save:'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',
 sound:'M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14'
 };
 const icon=k=>`<svg viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
-const navs={home:['Inicio','home'],plans:['Rutinas','db'],progress:['Progreso','progress'],journal:['Diario','journal']};
+const navs={home:['Home','home'],plans:['Workouts','db'],progress:['Progress','progress'],journal:['Journal','journal']};
 const KEY='olympusX.v2';
 let s,page='home',toastId,timerId,audio,storageBlocked=false,rawBackup=null,activeDialog='',dirty=false;
-const titles={...Object.fromEntries(Object.entries(navs).map(([k,[title]])=>[k,title])),work:'Entrenar'};
+const titles={...Object.fromEntries(Object.entries(navs).map(([k,[title]])=>[k,title])),work:'Workout'};
 const active=()=>s.drafts[s.selected];
 const todayJournal=()=>s.journal.findLast(v=>dayKey(v.date)===nowDay());
 const alertStorage=msg=>{$('warning').textContent=msg;$('warning').hidden=false};
@@ -48,37 +48,37 @@ try{
   if(s.schema!==2||!list[s.selected])throw Error('invalid data');
 }catch(err){
   s=OX.fresh();storageBlocked=true;
-  alertStorage('No se pudieron leer los datos locales. No se reemplazarán. Exporta tu sesión antes de salir.');
+  alertStorage('Local data could not be read. Your original data is untouched. Export this session before leaving.');
 }
 // Protect a newer log if two tabs are open on the same device.
 let outOfDate=false;
 window.addEventListener('storage',event=>{
   if(event.key===KEY||event.key===null){
     outOfDate=true;
-    alertStorage('Otra ventana cambió tus datos. Para evitar sobrescribirlos, exporta cualquier cambio de esta pestaña y recarga la página.');
+    alertStorage('Another window changed your data. Export any changes from this tab and reload to avoid overwriting them.');
   }
 });
 function save(){
   if(outOfDate)return false;
   if(storageBlocked)return false;
   try{localStorage.setItem(KEY,JSON.stringify(s));$('warning').hidden=true;return true}
-  catch{alertStorage('No se pudo guardar en el dispositivo. Exporta tus registros antes de salir.');return false}
+  catch{alertStorage('Unable to save on this device. Export your records before leaving.');return false}
 }
 function tell(text){clearTimeout(toastId);$('toast').textContent=text;$('toast').hidden=false;toastId=setTimeout(()=>$('toast').hidden=true,3100)}
 function show(title,html,kind='',closable=true){
   const d=$('modal');activeDialog=kind;
-  d.innerHTML=`<div class="modbody"><div class="line modhead"><h2 id="mod-title">${title}</h2>${closable?`<button class="round" aria-label="Cerrar" data-action="close">${icon('close')}</button>`:''}</div>${html}</div>`;
-  if(!d.open)d.showModal();d.scrollTop=0;
+  d.innerHTML=`<div class="modbody"><div class="line modhead"><h2 id="mod-title">${title}</h2>${closable?`<button class="round" aria-label="Close" data-action="close">${icon('close')}</button>`:''}</div>${html}</div>`;
+  if(!d.open)d.showModal();d.scrollTop=0;syncGuide();
 }
-function closeModal(){clearInterval(timerId);activeDialog='';$('modal').close()}
+function closeModal(){clearInterval(timerId);activeDialog='';$('modal').close();syncGuide()}
 $('modal').addEventListener('cancel',e=>{e.preventDefault();if(activeDialog!=='timer')closeModal()});
 function confirmBox(title,info,btn,fn){
-  show(title,`<p class="muted">${info}</p><div class="actions space"><button class="secondary" data-action="close">Cancelar</button><button id="yes" class="primary">${btn}</button></div>`);
+  show(title,`<p class="muted">${info}</p><div class="actions space"><button class="secondary" data-action="close">Cancel</button><button id="yes" class="primary">${btn}</button></div>`);
   $('yes').onclick=()=>{closeModal();fn()};
 }
 function navigate(dest,keep=false){
   if(page==='journal'&&dirty&&dest!==page){
-    confirmBox('Hay una nota sin guardar','Al salir se perderán los cambios de esta entrada.','Salir',()=>{dirty=false;navigate(dest)});return;
+    confirmBox('Unsaved entry','Leaving will discard your changes to this entry.','Leave',()=>{dirty=false;navigate(dest)});return;
   }
   if(page==='journal'&&dirty&&dest===page)return;
   if(dest==='work'&&!active())dest='home';
@@ -90,7 +90,8 @@ function navigate(dest,keep=false){
   }).join('');
   $('main').innerHTML=({home,plans:library,progress,journal,work})[page]();
   if(!keep)window.scrollTo(0,0);
-  if(page==='work'&&active()?.rest)restDialog();
+  posters($('main'));
+  if(page==='work'&&active()?.rest)restDialog();else syncGuide();
 }
 function selectDay(id){
   const inHome=page==='home' && window.scrollY<90;
@@ -99,84 +100,182 @@ function selectDay(id){
 }
 const getItems=id=>s.drafts[id]?.items||items(id,s.custom);
 const heading=(sub,title)=>`<div class="heading"><div class="kicker rule">${sub}</div><h1>${title}</h1></div>`;
-const pledge=`<div class="pledge"><b>Semper Melior</b><span>La disciplina te forja. La excelencia te distingue.</span></div>`;
-const note=`<div class="note">${icon('info')}<b>Antes de empezar</b><p class="sm">Rehab reproduce la rutina de JEFIT. Revisa el volumen con tu fisioterapeuta. Si un movimiento te causa dolor, detenlo y consulta antes de retomarlo.</p><a class="sm" href="https://orthoinfo.aaos.org/en/recovery/rotator-cuff-and-shoulder-conditioning-program/" target="_blank" rel="noopener noreferrer">Guía de hombro de la AAOS</a></div>`;
+const pledge=`<div class="pledge"><b>Semper Melior</b><span>Discipline forges you. Excellence sets you apart.</span></div>`;
+const note=`<div class="note">${icon('info')}<b>Before you start</b><p class="sm">Rehab follows the JEFIT routine. Review the volume and range of motion with your physical therapist. If an exercise hurts, stop and seek advice before trying it again.</p><a class="sm" href="https://orthoinfo.aaos.org/en/recovery/rotator-cuff-and-shoulder-conditioning-program/" target="_blank" rel="noopener noreferrer">AAOS shoulder conditioning guide</a></div>`;
+
+function formGuide(name,full=false){
+  const g=Guides.library[name];
+  if(!g)return '';
+  return `<section class="guide" data-guide="${esc(name)}" aria-label="${esc(name)} form guide">
+    <div class="guide-box">
+      <div class="stage">
+        <canvas width="760" height="400" role="img" aria-label="${esc(name)} demonstration">${esc(g.move)}</canvas>
+        <span class="phase" aria-hidden="true"></span>
+      </div>
+      <div class="controls">
+        <button class="playback" type="button" aria-label="Pause demonstration"></button>
+        <input class="seek" type="range" min="0" max="1000" value="0" aria-label="Demonstration position">
+        <button class="speed" type="button" aria-label="Half speed" aria-pressed="false">0.5×</button>
+        <button class="angle" type="button" aria-label="Switch camera angle" aria-pressed="false">${icon('view')}<span>View 1</span></button>
+      </div>
+    </div>
+    <details class="technique" ${full?'open':''}><summary>${icon('info')} Form tips ${icon('right')}</summary>
+      <p><b>Setup</b> ${esc(g.setup)}</p><p><b>Movement</b> ${esc(g.move)}</p>
+    </details>
+  </section>`;
+}
+function guideDialog(name){
+  if(!Guides.library[name])return;
+  show('Form guide',`<h3>${esc(name)}</h3>${formGuide(name,true)}
+    <p class="hint sm">Illustration only. Follow your clinician’s guidance for rehab. Stop if a movement hurts.</p>`,'guide');
+}
+const previewCache=new Map();
+function posters(root){
+  for(const c of root.querySelectorAll('canvas[data-poster]')){
+    const g=Guides.library[c.dataset.poster];
+    if(!g)continue;
+    const t=g.key.startsWith('alt')||g.key==='lunge' ? .25 : g.key==='ytw' ? .16 : ['dead','trap'].includes(g.key) ? .1 : .34;
+    if(!previewCache.has(g.key)){
+      const still=document.createElement('canvas');
+      still.width=c.width;still.height=c.height;
+      Guides.draw(still,g,t);
+      if(previewCache.size>=12)previewCache.delete(previewCache.keys().next().value);
+      previewCache.set(g.key,still);
+    }
+    c.getContext('2d')?.drawImage(previewCache.get(g.key),0,0);
+  }
+}
+// Only one player runs at a time. Dialogs suspend the workout player,
+// and seeking or switching views never changes a set or timer.
+const players=new WeakMap();
+let playerFrame=0;
+function syncGuide(){
+  cancelAnimationFrame(playerFrame);
+  if(document.hidden)return;
+  const panel=($('modal').open?$('modal'):$('main')).querySelector('[data-guide]');
+  if(!panel)return;
+  const g=Guides.library[panel.dataset.guide],el=s=>panel.querySelector(s);
+  const c=el('canvas'),toggle=el('.playback'),seek=el('.seek'),speed=el('.speed'),view=el('.angle');
+  let p=players.get(panel);
+  if(!p){
+    p={t:0,playing:!matchMedia('(prefers-reduced-motion: reduce)').matches,slow:false,alt:false};
+    players.set(panel,p);
+  }
+  const playback=()=>{
+    toggle.innerHTML=icon(p.playing?'pause':'play');
+    toggle.setAttribute('aria-label',(p.playing?'Pause':'Play')+' demonstration');
+  };
+  const paint=()=>{
+    Guides.draw(c,g,p.t,p.alt);
+    seek.value=String(Math.round(1000*p.t));
+    seek.style.setProperty('--played',100*p.t+'%');
+    seek.setAttribute('aria-valuetext',Math.round(p.t*100)+'%');
+    if(g.key==='ytw')el('.phase').textContent=['Y','T','W'][Math.min(2,Math.floor(p.t*3))];
+  };
+  toggle.onclick=()=>{p.playing=!p.playing;syncGuide()};
+  seek.oninput=()=>{p.t=+seek.value/1000;p.playing=false;cancelAnimationFrame(playerFrame);paint();playback()};
+  view.onclick=()=>{p.alt=!p.alt;view.setAttribute('aria-pressed',String(p.alt));view.querySelector('span').textContent=p.alt?'View 2':'View 1';paint()};
+  speed.onclick=()=>{p.slow=!p.slow;speed.setAttribute('aria-pressed',String(p.slow))};
+  playback();paint();
+  let last=performance.now();
+  const animate=now=>{
+    if(!p.playing||!panel.isConnected||document.hidden)return;
+    if(now-last>=39){
+      const dt=Math.min(120,now-last);last=now;
+      const r=c.getBoundingClientRect();
+      if(r.bottom>0&&r.top<innerHeight){
+        p.t=(p.t+dt*(p.slow ? .5 : 1)/(1000*g.seconds))%1;paint();
+      }
+    }
+    playerFrame=requestAnimationFrame(animate);
+  };
+  if(p.playing)playerFrame=requestAnimationFrame(animate);
+}
+document.addEventListener('visibilitychange',syncGuide);
+window.addEventListener('pageshow',syncGuide);
+
+
 function moveList(day,training=false){
   const a=active();
   return `<div class="list">${day.map((e,i)=>{
     const done=a?.logs[i].length||0,skipped=a?.skip[i],changed=s.custom[s.selected+'_'+i];
-    const st=skipped?'Omitido':done===e.sets?'Completado':done?done+'/'+e.sets+' series':'';
-    return `<button class="move ${training&&a.i===i?'current':''}" data-${training?'jump':'edit'}="${i}" aria-label="${esc(e.name)}, ${e.sets} series de ${e.reps}, ${e.rest} segundos${st?', '+st:''}">
-      <span class="number">${pad(i+1)}</span><span class="glyph">${icon(done===e.sets?'ok':e.gear)}</span>
-      <span class="desc"><strong>${esc(e.name)}</strong><small>${e.sets} × ${e.reps} reps${changed?' · Ajustado':''}${st?` · <span class="gold">${st}</span>`:''}</small></span>
-      <span class="meta-icon tail">${icon('time')}${clock(e.rest)}</span>${icon('right').replace('<svg ','<svg class="chev" ')}</button>`;
+    const st=skipped?'Skipped':done===e.sets?'Complete':done?done+'/'+e.sets+' sets':'';
+    return `<div class="move ${training&&a.i===i?'current':''}">
+      <span class="number">${pad(i+1)}</span>
+      <button class="preview" data-watch="${esc(e.name)}" aria-label="Watch ${esc(e.name)}">
+        <canvas width="180" height="144" data-poster="${esc(e.name)}" aria-hidden="true"></canvas><span>${icon('play')}</span>
+      </button>
+      <button class="move-open" data-${training?'jump':'edit'}="${i}" aria-label="${training?'Go to':'Edit'} ${esc(e.name)}, ${e.sets} sets of ${e.reps}, ${e.rest} seconds${st?', '+st:''}">
+      <span class="desc"><strong>${esc(e.name)}</strong><small>${e.sets} × ${e.reps} reps${changed?' · Edited':''}${st?` · <span class="gold">${st}</span>`:''}</small></span>
+      <span class="meta-icon tail">${icon('time')}${clock(e.rest)}</span>${icon('right').replace('<svg ','<svg class="chev" ')}</button></div>`;
   }).join('')}</div>`;
 }
 function home(){
   const p=list[s.selected],days=plans[p.group].ids,a=active(),day=getItems(s.selected);
   const done=s.completed[p.group]||[],entries=todayJournal(),w=s.checkins.findLast(x=>x.w);
-  const st=a?`${count(a)} / ${sum(day)} series`:`${sum(day)} series`;
+  const st=a?`${count(a)} / ${sum(day)} sets`:`${sum(day)} sets`;
   return `<section class="hero ${p.group==='hyper'||p.group==='base'?'long':''}">
-  <div class="kicker rule">${a?'Sesión en curso':'Próxima sesión'}</div>
+  <div class="kicker rule">${a?'Workout in progress':'Up next'}</div>
   <h1>${plans[p.group].title} <em>${p.day}</em></h1>
-  <div class="hero-stats"><span class="meta-icon">${icon('db')}${day.length} ejercicios</span><span class="meta-icon">${icon('layers')}${st}</span></div>
-  <button data-action="start" class="primary">${icon('play')}${a?'Continuar rutina':'Empezar rutina'}</button></section>
+  <div class="hero-stats"><span class="meta-icon">${icon('db')}${day.length} exercises</span><span class="meta-icon">${icon('layers')}${st}</span></div>
+  <button data-action="start" class="primary">${icon('play')}${a?'Resume workout':'Start workout'}</button></section>
   <div class="grid"><div>
-    <div class="topline"><h2>Ejercicios</h2>${days.length>1?`<div class="tabs" aria-label="Sesiones de ${plans[p.group].title}">${days.map(id=>`<button class="${id===p.id?'on':''}" aria-pressed="${id===p.id}" data-plan="${id}">${list[id].day}</button>`).join('')}</div>`:`<button class="plain" data-go="plans">Ver rutinas</button>`}</div>
+    <div class="topline"><h2>Exercises</h2>${days.length>1?`<div class="tabs" aria-label="${plans[p.group].title} workouts">${days.map(id=>`<button class="${id===p.id?'on':''}" aria-pressed="${id===p.id}" data-plan="${id}">${list[id].day}</button>`).join('')}</div>`:`<button class="plain" data-go="plans">View workouts</button>`}</div>
     ${moveList(day)}
-    <p class="hint space">${icon('edit')} Toca un ejercicio para ajustar series, repeticiones y descanso.</p>
+    <p class="hint space">${icon('edit')} Tap a preview for the form guide or the exercise name to edit sets, reps and rest.</p>
   </div><aside class="stack">
     <section class="panel">
-      <div class="line"><h3>${icon('date')} Mi ciclo</h3><button class="plain" data-action="month">${monthLabel(s.month)}</button></div>
-      <div class="line space"><strong>${plans[p.group].title}</strong><span class="meta">${done.length} de ${days.length} sesiones</span></div>
+      <div class="line"><h3>${icon('date')} My cycle</h3><button class="plain" data-action="month">${monthLabel(s.month)}</button></div>
+      <div class="line space"><strong>${plans[p.group].title}</strong><span class="meta">${done.length} of ${days.length} workouts</span></div>
       <div class="segments">${days.map(id=>`<span class="${id===p.id?'active':''}"><i style="width:${done.includes(id)?100:s.drafts[id]?100*count(s.drafts[id])/sum(s.drafts[id].items):0}%"></i></span>`).join('')}</div>
       <div class="mini">${days.map(id=>`<span class="${id===p.id?'gold':''}">${list[id].day}${done.includes(id)?' ✓':''}</span>`).join('')}</div>
-      <button class="secondary full space" data-go="plans">Cambiar rutina</button>
+      <button class="secondary full space" data-go="plans">Switch workout</button>
     </section>
-    <section class="panel"><div class="line"><h3>${icon('journal')} Diario de hoy</h3>${entries?`<span class="good">${icon('ok')}</span>`:''}</div>
-    <div class="measure-grid space"><div><small>Recuperación</small><span class="reading">${entries?.recovery??'—'}<small> / 10</small></span></div><div><small>Último peso</small><span class="reading">${w?.w??'—'} <small>lb</small></span></div></div>
-    <div class="side-info line"><button class="plain" data-go="journal">${entries?'Ver entrada':'Escribir en el diario'}</button><button class="round" aria-label="Ver progreso" data-go="progress">${icon('progress')}</button></div>
+    <section class="panel"><div class="line"><h3>${icon('journal')} Today’s journal</h3>${entries?`<span class="good">${icon('ok')}</span>`:''}</div>
+    <div class="measure-grid space"><div><small>Recovery</small><span class="reading">${entries?.recovery??'—'}<small> / 10</small></span></div><div><small>Latest weight</small><span class="reading">${w?.w??'—'} <small>lb</small></span></div></div>
+    <div class="side-info line"><button class="plain" data-go="journal">${entries?'View entry':'Write entry'}</button><button class="round" aria-label="View progress" data-go="progress">${icon('progress')}</button></div>
     </section>
     ${p.group==='rehab'?note:''}
     ${pledge}
   </aside></div>`;
 }
 function library(){
-  return heading('Olympus X','Rutinas')+`<div class="library">${Object.entries(plans).map(([key,p])=>`<section>
-    <h2 class="group-title">${p.title} · ${key==='base'?'Semana 0':p.ids.length+' días'}</h2>
+  return heading('Olympus X','Workouts')+`<div class="library">${Object.entries(plans).map(([key,p])=>`<section>
+    <h2 class="group-title">${p.title} · ${key==='base'?'Week 0':p.ids.length+' days'}</h2>
     <div class="list">${p.ids.map(id=>{
       const r=list[id],day=getItems(id),a=s.drafts[id];
       return `<button class="pick ${id===s.selected?'on':''}" data-plan="${id}">
-        <span class="badge">${pad(r.idx+1)}</span><span class="desc"><strong>${r.title}</strong><small>${day.length} ejercicios · ${sum(day)} series${a?` · ${count(a)} registradas`:''}</small></span>${icon(id===s.selected?'ok':'right')}</button>`;
+        <span class="badge">${pad(r.idx+1)}</span><span class="desc"><strong>${r.title}</strong><small>${day.length} exercises · ${sum(day)} sets${a?` · ${count(a)} logged`:''}</small></span>${icon(id===s.selected?'ok':'right')}</button>`;
     }).join('')}</div></section>`).join('')}</div>
-    <p class="hint lg">Las 10 sesiones mantienen el orden, las series y las repeticiones de JEFIT. Los descansos son temporizadores editables de Olympus X. Tus sesiones en curso se conservan al cambiar de rutina.</p>`;
+    <p class="hint lg">The 10 JEFIT workouts keep the original order, sets and reps. You can edit rest timers in Olympus X and switch workouts without losing a session in progress.</p>`;
 }
 function monthDialog(){
-  show('Mes de inicio',`<form id="month-form" class="form"><label>Referencia para tu ciclo<input name="month" type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])" value="${s.month}" required></label><p class="hint">Puedes usar las rutinas en cualquier fecha. El mes no fija días de entrenamiento ni borra sesiones.</p><button class="primary">Guardar mes</button></form>`);
+  show('Start month',`<form id="month-form" class="form"><label>Cycle start month<input name="month" type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])" value="${s.month}" required></label><p class="hint">You can train on any date. Changing the month keeps your sessions and leaves your schedule open.</p><button class="primary">Save month</button></form>`);
 }
 function edit(i){
   const p=list[s.selected],e=getItems(p.id)[i],base=p.items[i],a=active(),n=a?.logs[i].length||0;
-  show('Ajustar ejercicio',`<h3>${esc(e.name)}</h3>
-    <p class="hint sm">${p.group==='base'?'Semana 0':'JEFIT'} · ${base.sets} × ${base.reps} reps</p>
+  show('Edit exercise',`<h3>${esc(e.name)}</h3>
+    <p class="hint sm">${p.group==='base'?'Week 0':'JEFIT'} · ${base.sets} × ${base.reps} reps</p>
+    ${formGuide(e.name)}
     <form id="edit-form" data-index="${i}" class="form space">
-    <div class="fields"><label>Series<input name="sets" type="number" inputmode="numeric" min="${Math.max(1,n)}" max="20" required value="${e.sets}"></label>
-    <label>Reps o rango<input name="reps" required maxlength="9" value="${e.reps}"></label></div>
-    <label>Descanso en segundos<input type="number" name="rest" min="0" max="900" inputmode="numeric" required value="${e.rest}"></label>
-    <p class="hint">Usa 0 para quitar el cronómetro. Este cambio se aplica a ${p.title} y mantiene las series ya registradas.</p>
-    <button class="primary" type="submit">Guardar ajuste</button>
-    <button type="button" class="plain" id="defaults" ${n>base.sets?'disabled':''}>Restablecer valores originales</button></form>`);
+    <div class="fields"><label>Sets<input name="sets" type="number" inputmode="numeric" min="${Math.max(1,n)}" max="20" required value="${e.sets}"></label>
+    <label>Reps or range<input name="reps" required maxlength="9" value="${e.reps}"></label></div>
+    <label>Rest in seconds<input type="number" name="rest" min="0" max="900" inputmode="numeric" required value="${e.rest}"></label>
+    <p class="hint">Set rest to 0 to disable the timer. Changes apply to ${p.title} and keep your logged sets.</p>
+    <button class="primary" type="submit">Save changes</button>
+    <button type="button" class="plain" id="defaults" ${n>base.sets?'disabled':''}>Restore defaults</button></form>`);
   $('defaults').onclick=()=>{const f=$('edit-form');for(const key of ['sets','reps','rest'])f.elements[key].value=base[key];f.requestSubmit()};
 }
 function editSave(f){
   const i=+f.dataset.index,key=s.selected+'_'+i,original=list[s.selected].items[i],a=active();
   const reps=f.elements.reps.value.trim().replace(/\s+/g,'').replace(/-/g,'–');
   if(!/^[1-9]\d{0,2}(?:–[1-9]\d{0,2})?$/.test(reps)||+reps.split('–')[0]>+reps.split('–')[1]){
-    f.elements.reps.setCustomValidity('Usa un número o un rango ascendente, por ejemplo 10–12.');f.reportValidity();return;
+    f.elements.reps.setCustomValidity('Enter a number or an increasing range such as 10–12.');f.reportValidity();return;
   }
   const data={sets:+f.elements.sets.value,reps,rest:+f.elements.rest.value};
   if(Object.keys(data).every(k=>original[k]===data[k]))delete s.custom[key];else s.custom[key]=data;
   if(a)Object.assign(a.items[i],data);
-  const ok=save();closeModal();navigate(page,true);if(ok)tell('Ajustes guardados');
+  const ok=save();closeModal();navigate(page,true);if(ok)tell('Changes saved');
 }
 
 
@@ -184,7 +283,7 @@ function start(){
   if(!active())s.drafts[s.selected]=OX.createSession(s.selected,s.custom);
   save();navigate('work');
 }
-const showLoad=(v,e)=>v==null?(e.gear==='band'?'Banda':e.gear==='body'?'Corporal':'Sin peso anotado'):v+' lb';
+const showLoad=(v,e)=>v==null?(e.gear==='band'?'Band':e.gear==='body'?'Bodyweight':'No weight logged'):v+' lb';
 const result=(l,e)=>`${showLoad(l.load,e)} × ${l.reps}${l.rir!=null?' · RIR '+l.rir:''}`;
 function previous(e){
   for(let j=s.sessions.length-1;j>=0;j--){
@@ -196,27 +295,28 @@ function work(){
   const a=active(),p=list[a.id],i=a.i,e=a.items[i],logs=a.logs[i],n=logs.length,prev=previous(e),last=logs.at(-1)||prev[n]||prev.at(-1);
   const canLog=pending(a,i),next=nextExercise(a),reached=complete(a),qty=sum(a.items);
   return `<div class="work-top">
-    <div class="line"><button class="plain" data-go="home">${icon('home')} ${p.title}</button><button class="chip" data-action="finish">${reached?'Finalizar':'Terminar'}</button></div>
-    <div class="line meta sm"><span>Ejercicio ${i+1} de ${a.items.length}</span><span>${count(a)} de ${qty} series</span></div><div class="track"><div style="width:${100*count(a)/qty}%"></div></div></div>
+    <div class="line"><button class="plain" data-go="home">${icon('home')} ${p.title}</button><button class="chip" data-action="finish">${reached?'Finish':'End workout'}</button></div>
+    <div class="line meta sm"><span>Exercise ${i+1} of ${a.items.length}</span><span>${count(a)} of ${qty} sets</span></div><div class="track"><div style="width:${100*count(a)/qty}%"></div></div></div>
     <div class="training"><div class="stack">
-    <section class="panel"><div class="line"><div class="kicker">${canLog?'Serie '+(n+1)+' de '+e.sets:a.skip[i]?'Ejercicio omitido':'Series completas'}</div><button class="round" data-edit="${i}" aria-label="Editar metas y descanso">${icon('edit')}</button></div>
+    <section class="panel"><div class="line"><div class="kicker">${canLog?'Set '+(n+1)+' of '+e.sets:a.skip[i]?'Exercise skipped':'All sets complete'}</div><button class="round" data-edit="${i}" aria-label="Edit targets and rest">${icon('edit')}</button></div>
     <h1 class="work-title">${esc(e.name)}</h1>
-    <div class="work-meta">${e.sets} × ${e.reps} reps <button data-edit="${i}">${icon('time')} ${clock(e.rest)} descanso</button></div>
-    ${prev.length?`<p class="hint last">Sesión anterior · ${prev.map(l=>result(l,e)).join(' / ')}</p>`:''}
+    <div class="work-meta">${e.sets} × ${e.reps} reps <button data-edit="${i}">${icon('time')} ${clock(e.rest)} rest</button></div>
+    ${formGuide(e.name)}
+    ${prev.length?`<p class="hint last">Last time · ${prev.map(l=>result(l,e)).join(' / ')}</p>`:''}
     ${canLog?`<form id="set-form" class="space">
-    <div class="fields"><label>Peso (lb)<input type="number" name="load" inputmode="decimal" min="0" max="9999" step="any" value="${last?.load??''}" placeholder="${e.gear==='band'?'Banda':e.gear==='body'?'Libre':'Opcional'}"></label>
+    <div class="fields"><label>Weight (lb)<input type="number" name="load" inputmode="decimal" min="0" max="9999" step="any" value="${last?.load??''}" placeholder="${e.gear==='band'?'Band':e.gear==='body'?'Bodyweight':'Optional'}"></label>
     <label>Reps<input name="reps" type="number" inputmode="numeric" min="1" max="999" placeholder="${e.reps}" required></label>
     <label>RIR<select name="rir"><option value="">—</option>${Array.from({length:11},(_,v)=>`<option ${last?.rir===v?'selected':''}>${v}</option>`).join('')}</select></label></div>
-    <div class="hint sm">Peso opcional · RIR = repeticiones en reserva</div>
-    ${p.group==='rehab'&&i===0&&n===0?'<p class="hint sm">El volumen de JEFIT es editable. Revisa tu plan de hombro con tu fisioterapeuta antes de empezar.</p>':''}
-    <button class="primary full space">${icon('ok')} Registrar serie</button></form>
-    <div class="line sm"><button class="plain" data-action="skip">Omitir ejercicio</button><button class="plain danger" data-action="pain">Siento dolor</button></div>`:
-    `<div class="space">${a.skip[i]?`<p class="hint">${a.skip[i]==='pain'?'Omitido por dolor. Consulta antes de retomarlo.':'Omitido en esta sesión.'}</p><button data-action="resume" class="plain">Deshacer omisión</button>`:''}
-    <button class="primary full sm" ${next!==-1?`data-jump="${next}"`:'data-action="finish"'}>${next!==-1?'Siguiente ejercicio':reached?'Finalizar rutina':'Guardar sesión parcial'}</button></div>`}
+    <div class="hint sm">Weight is optional · RIR = reps in reserve</div>
+    ${p.group==='rehab'&&i===0&&n===0?'<p class="hint sm">Review your rehab targets with your physical therapist first.</p>':''}
+    <button class="primary full space">${icon('ok')} Log set</button></form>
+    <div class="line sm"><button class="plain" data-action="skip">Skip exercise</button><button class="plain danger" data-action="pain">I feel pain</button></div>`:
+    `<div class="space">${a.skip[i]?`<p class="hint">${a.skip[i]==='pain'?'Skipped due to pain. Seek advice before trying this exercise again.':'Skipped for this workout.'}</p><button data-action="resume" class="plain">Undo skip</button>`:''}
+    <button class="primary full sm" ${next!==-1?`data-jump="${next}"`:'data-action="finish"'}>${next!==-1?'Next exercise':reached?'Finish workout':'Save partial workout'}</button></div>`}
     <div class="space">${Array.from({length:e.sets},(_,j)=>{const l=logs[j];return `<div class="set ${canLog&&j===n?'active':''}"><strong>${l?'✓ ':''}${j+1}</strong><span>${l?showLoad(l.load,e):'—'}</span><span>${l?l.reps+' reps':'—'}</span><span>${l&&l.rir!=null?'RIR '+l.rir:'—'}</span></div>`}).join('')}</div>
-    ${n?`<button class="plain" data-action="undo">Deshacer última serie</button>`:''}</section>
+    ${n?`<button class="plain" data-action="undo">Undo last set</button>`:''}</section>
     ${p.group==='rehab'?note:''}
-    </div><div><div class="topline"><h2>En esta sesión</h2></div>${moveList(a.items,true)}</div></div>`;
+    </div><div><div class="topline"><h2>In this workout</h2></div>${moveList(a.items,true)}</div></div>`;
 }
 function jump(i){const a=active();a.i=i;save();navigate('work')}
 function recordSet(f){
@@ -229,12 +329,12 @@ function recordSet(f){
 function finish(){
   const a=active(),n=count(a),isFull=complete(a),plan=list[a.id],skipped=Object.values(a.skip).filter(x=>x==='pain').length;
   if(!n&&!skipped){
-    confirmBox('¿Salir de la rutina?','Aún no hay series registradas en esta sesión.','Salir',()=>{delete s.drafts[a.id];save();navigate('home')});return;
+    confirmBox('Leave workout?','You haven’t logged any sets in this workout.','Leave',()=>{delete s.drafts[a.id];save();navigate('home')});return;
   }
-  show(isFull?'Rutina completada':'Guardar sesión parcial',`<h3>${plan.title}</h3><p class="muted sm">${n} de ${sum(a.items)} series registradas${skipped===1?' · 1 ejercicio omitido por dolor':skipped?' · '+skipped+' ejercicios omitidos por dolor':''}.</p>
-  <p class="hint sm">${isFull?'Se guardará en Progreso y se seleccionará la siguiente rutina del mismo bloque.':'Se guardará en Progreso como parcial. Puedes volver a empezar este día cuando quieras.'}</p>
-  <button class="primary full space" id="end-save">Guardar y abrir el diario</button><button class="secondary full sm" data-action="close">Volver a la sesión</button>`);
-  $('end-save').onclick=()=>{OX.archive(s,a.id,isFull);const ok=save();closeModal();navigate('journal');if(ok)tell('Sesión guardada en Progreso')};
+  show(isFull?'Workout complete':'Save partial workout',`<h3>${plan.title}</h3><p class="muted sm">${n} of ${sum(a.items)} sets logged${skipped===1?' · 1 exercise skipped due to pain':skipped?' · '+skipped+' exercises skipped due to pain':''}.</p>
+  <p class="hint sm">${isFull?'Your workout will appear in Progress. The next workout in this block will be selected.':'This will appear as a partial workout in Progress. You can start this day again at any time.'}</p>
+  <button class="primary full space" id="end-save">Save and open journal</button><button class="secondary full sm" data-action="close">Back to workout</button>`);
+  $('end-save').onclick=()=>{OX.archive(s,a.id,isFull);const ok=save();closeModal();navigate('journal');if(ok)tell('Workout saved in Progress')};
 }
 function skip(reason){
   const a=active();
@@ -243,10 +343,10 @@ function skip(reason){
   save();navigate('work');
 }
 function pain(){
-  show('Detén el ejercicio',`<p>Si hay dolor, consulta con tu médico o fisioterapeuta antes de retomar ese movimiento.</p>
-    <p class="hint sm">Puedes marcarlo como omitido por dolor. Se conservarán las series que ya registraste.</p>
-    <button class="primary full space" id="mark-pain">Marcar dolor y pausar</button>
-    <button class="secondary full sm" id="stop-pain">Marcar dolor y cerrar sesión</button>`);
+  show('Stop this exercise',`<p>If you feel pain, check with your doctor or physical therapist before resuming this movement.</p>
+    <p class="hint sm">You can mark it as skipped due to pain. Your logged sets will be saved.</p>
+    <button class="primary full space" id="mark-pain">Flag pain and pause</button>
+    <button class="secondary full sm" id="stop-pain">Flag pain and end workout</button>`);
   $('mark-pain').onclick=()=>{closeModal();skip('pain');navigate('home')};
   $('stop-pain').onclick=()=>{closeModal();skip('pain');finish()};
 }
@@ -274,27 +374,40 @@ function tick(){
   $('clock').textContent=clock(left);
   $('dial').style.setProperty('--fill',Math.min(100,100*left/rest.seconds)+'%');
   if(left===0){
-    clearInterval(timerId);$('timer-label').textContent='Descanso completado';
-    $('ready').textContent='Continuar';
+    clearInterval(timerId);$('timer-label').textContent='Rest complete';
+    $('ready').textContent='Continue';
     if(!rest.notified){rest.notified=true;save();signal()}
   }
 }
 function restDialog(){
   const a=active(),e=a.items[a.i],logs=a.logs[a.i];
-  show('Descanso',`<div class="timer"><h3>${esc(e.name)}</h3><div id="dial" class="dial"><div id="clock" role="timer"></div></div>
-    <div class="kicker" id="timer-label" aria-live="polite">Siguiente serie · ${logs.length+1} de ${e.sets}</div>
-    <p class="sm">Referencia · ${e.reps} reps</p>
-    <p class="meta sm">Última serie · ${result(logs.at(-1),e)}</p>
+  show('Rest',`<div class="timer"><h3>${esc(e.name)}</h3><div id="dial" class="dial"><div id="clock" role="timer"></div></div>
+    <div class="kicker" id="timer-label" aria-live="polite">Next set · ${logs.length+1} of ${e.sets}</div>
+    <p class="sm">Target · ${e.reps} reps</p>
+    <p class="meta sm">Last set · ${result(logs.at(-1),e)}</p>
+    <button class="plain full" id="review" aria-expanded="false" aria-controls="rest-guide">${icon('play')} Review form</button>
+    <div id="rest-guide"></div>
     <div class="chips">${[15,30,60].map(v=>`<button class="secondary" data-extra="${v}">+${v} s</button>`).join('')}</div>
-    <button class="primary full" data-action="ready" id="ready">Terminar descanso</button>
-    <button class="plain full sm" data-action="undo-rest">Deshacer serie</button></div>`,'timer',false);
+    <button class="primary full" data-action="ready" id="ready">End rest</button>
+    <button class="plain full sm" data-action="undo-rest">Undo set</button></div>`,'timer',false);
+  $('review').onclick=()=>{
+    const expanded=$('review').closest('.timer').classList.toggle('reviewing');
+    $('review').setAttribute('aria-expanded',String(expanded));
+    $('review').innerHTML=expanded?'Hide form guide':icon('play')+' Review form';
+    $('rest-guide').innerHTML=expanded?formGuide(e.name):'';
+    $('modal').scrollTop=0;
+    syncGuide();
+  };
   clearInterval(timerId);timerId=setInterval(tick,250);tick();
 }
 function addTime(seconds){
   unlockAudio();
   const a=active(),r=a.rest,now=Date.now(),old=Math.max(0,r.until-now);
   r.until=now+old+seconds*1000;r.seconds=(old?r.seconds:0)+seconds;r.notified=false;
-  save();restDialog();
+  save();
+  $('timer-label').textContent='Next set · '+(a.logs[a.i].length+1)+' of '+a.items[a.i].sets;
+  $('ready').textContent='End rest';
+  clearInterval(timerId);timerId=setInterval(tick,250);tick();
 }
 function stopTimer(){
   const a=active(),last=a.logs[a.i].at(-1);
@@ -303,7 +416,7 @@ function stopTimer(){
 }
 function undo(){
   const a=active();
-  a.logs[a.i].pop();a.rest=null;delete a.skip[a.i];closeModal();save();navigate('work');tell('Serie eliminada');
+  a.logs[a.i].pop();a.rest=null;delete a.skip[a.i];closeModal();save();navigate('work');tell('Set removed');
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 window.addEventListener('pageshow',tick);
@@ -311,67 +424,68 @@ window.addEventListener('pageshow',tick);
 
 function historyEntry(a){
   const line=e=>`<small>${e}</small>`;
-  return `<details><summary class="summary"><span class="desc"><strong>${list[a.id].title}</strong>${line(`${dateLabel(a.end)} · ${count(a)}/${sum(a.items)} series · ${complete(a)?'Completa':'Parcial'}`)}</span></summary>
-  <div class="detail">${a.items.map((e,i)=>`<div class="history-line"><b>${esc(e.name)}</b>
-    ${a.logs[i].map((l,j)=>line(`${j+1}. ${result(l,e)}${l.restSec!=null?' · '+clock(l.restSec)+' de pausa':''}`)).join('')}
-    ${a.skip[i]?line(a.skip[i]==='pain'?'Omitido por dolor':'Omitido'):a.logs[i].length?'':line('Sin series')}</div>`).join('')}</div></details>`;
+  return `<details><summary class="summary"><span class="desc"><strong>${list[a.id].title}</strong>${line(`${dateLabel(a.end)} · ${count(a)}/${sum(a.items)} sets · ${complete(a)?'Complete':'Partial'}`)}</span></summary>
+  <div class="detail">${a.items.map((e,i)=>`<div class="history-line"><button class="history-guide" data-watch="${esc(e.name)}">${icon('play')}<b>${esc(e.name)}</b></button>
+    ${a.logs[i].map((l,j)=>line(`${j+1}. ${result(l,e)}${l.restSec!=null?' · '+clock(l.restSec)+' rest':''}`)).join('')}
+    ${a.skip[i]?line(a.skip[i]==='pain'?'Skipped due to pain':'Skipped'):a.logs[i].length?'':line('No sets')}</div>`).join('')}</div></details>`;
 }
 function progress(){
   const n=s.sessions.length,series=s.sessions.reduce((v,a)=>v+count(a),0);
-  const metrics=[['w','Peso','lb'],['waist','Cintura','in'],['shoulders','Hombros','in']];
-  return heading('Historial','Progreso')+`<div class="grid"><div class="stack">
-    <section class="panel measure-grid"><div><small>Sesiones completas</small><span class="reading">${s.sessions.filter(complete).length}</span></div><div><small>Series registradas</small><span class="reading">${series}</span></div></section>
-    ${Object.keys(s.drafts).length?`<h2>En curso</h2><div class="list">${Object.values(s.drafts).map(a=>`<button class="pick" data-continue="${a.id}"><span class="glyph">${icon('play')}</span><span class="desc"><strong>${list[a.id].title}</strong><small>${count(a)} / ${sum(a.items)} series</small></span>${icon('right')}</button>`).join('')}</div>`:''}
-    <h2>Sesiones guardadas</h2>
+  const metrics=[['w','Weight','lb'],['waist','Waist','in'],['shoulders','Shoulders','in']];
+  return heading('History','Progress')+`<div class="grid"><div class="stack">
+    <section class="panel measure-grid"><div><small>Completed workouts</small><span class="reading">${s.sessions.filter(complete).length}</span></div><div><small>Sets logged</small><span class="reading">${series}</span></div></section>
+    ${Object.keys(s.drafts).length?`<h2>In progress</h2><div class="list">${Object.values(s.drafts).map(a=>`<button class="pick" data-continue="${a.id}"><span class="glyph">${icon('play')}</span><span class="desc"><strong>${list[a.id].title}</strong><small>${count(a)} / ${sum(a.items)} sets</small></span>${icon('right')}</button>`).join('')}</div>`:''}
+    <h2>Saved workouts</h2>
     ${n?`<div class="list">${[...s.sessions].reverse().map(historyEntry).join('')}</div>`:
-    '<div class="panel"><p class="muted">Cuando termines una sesión, verás aquí las series, cargas y repeticiones de cada ejercicio.</p><button data-go="plans" class="plain sm">Ver rutinas</button></div>'}
+    '<div class="panel"><p class="muted">Finish a workout to see your sets, weights and reps for each exercise here.</p><button data-go="plans" class="plain sm">View workouts</button></div>'}
     </div><div class="stack">
-    <section class="panel"><h2>Medidas</h2><form id="metrics-form" class="form">
+    <section class="panel"><h2>Measurements</h2><form id="metrics-form" class="form">
     ${metrics.map(([k,name,unit])=>`<label>${name} (${unit})<input type="number" step="0.1" min="0.1" max="2000" inputmode="decimal" name="${k}" placeholder="${s.checkins.findLast(x=>x[k])?.[k]??'—'}"></label>`).join('')}
-    <button class="primary">Guardar medidas</button></form></section>
-    ${s.checkins.length?`<section class="panel"><h3>Historial de medidas</h3>${[...s.checkins].reverse().map(x=>`<div class="history-line"><strong>${dateLabel(x.date)}</strong>${metrics.map(([k,n,u])=>x[k]?`<small>${n} · ${x[k]} ${u}</small>`:'').join('')}</div>`).join('')}</section>`:''}
+    <button class="primary">Save measurements</button></form></section>
+    ${s.checkins.length?`<section class="panel"><h3>Measurement history</h3>${[...s.checkins].reverse().map(x=>`<div class="history-line"><strong>${dateLabel(x.date)}</strong>${metrics.map(([k,n,u])=>x[k]?`<small>${n} · ${x[k]} ${u}</small>`:'').join('')}</div>`).join('')}</section>`:''}
     </div></div>`;
 }
 function saveMeasures(f){
   const data=Object.fromEntries(new FormData(f));
-  if(!Object.values(data).some(v=>+v>0)){f.elements.w.setCustomValidity('Registra al menos una medida.');f.reportValidity();return}
+  if(!Object.values(data).some(v=>+v>0)){f.elements.w.setCustomValidity('Enter at least one measurement.');f.reportValidity();return}
   s.checkins.push({date:new Date().toISOString(),w:+data.w||null,waist:+data.waist||null,shoulders:+data.shoulders||null});
-  const ok=save();navigate('progress');if(ok)tell('Medidas guardadas');
+  const ok=save();navigate('progress');if(ok)tell('Measurements saved');
 }
 function journal(){
   const existing=todayJournal(),d=existing||{energy:5,recovery:5,pain:0,note:''};
-  return heading('Olympus Journal','Diario')+`<div class="grid">
-  <div class="panel"><div class="line"><h2>¿Cómo te sientes?</h2><span class="meta">${dateLabel(Date.now())}</span></div>
+  return heading('Olympus Journal','Journal')+`<div class="grid">
+  <div class="panel"><div class="line"><h2>How do you feel?</h2><span class="meta">${dateLabel(Date.now())}</span></div>
     <form id="entry-form" class="form space">
-    ${[['energy','Energía'],['recovery','Recuperación'],['pain','Dolor articular']].map(([k,title])=>`<label><span class="line">${title}<output>${d[k]} / 10</output></span><input type="range" aria-label="${title}" min="${k==='pain'?0:1}" max="10" name="${k}" value="${d[k]}"></label>`).join('')}
-    <label>Nota<textarea name="note" maxlength="5000" placeholder="¿Qué mejoró? ¿Qué necesitas ajustar?">${esc(d.note)}</textarea></label>
-    <button class="primary">${existing?'Actualizar entrada de hoy':'Guardar entrada'}</button></form></div>
-    <div class="stack"><h2>Entradas anteriores</h2>
-    <div class="panel">${[...s.journal].reverse().filter(v=>v!==existing).map(v=>`<div class="history-line"><h3>${dateLabel(v.date)}</h3><small class="sm">Energía ${v.energy} · Recuperación ${v.recovery} · Dolor ${v.pain}</small><p class="sm lognote">${esc(v.note)}</p></div>`).join('')||'<p class="muted">Aquí aparecerán tus notas de días anteriores.</p>'}</div>
+    ${[['energy','Energy'],['recovery','Recovery'],['pain','Joint pain']].map(([k,title])=>`<label><span class="line">${title}<output>${d[k]} / 10</output></span><input type="range" aria-label="${title}" min="${k==='pain'?0:1}" max="10" name="${k}" value="${d[k]}"></label>`).join('')}
+    <label>Notes<textarea name="note" maxlength="5000" placeholder="What improved? What needs adjusting?">${esc(d.note)}</textarea></label>
+    <button class="primary">${existing?'Update today’s entry':'Save entry'}</button></form></div>
+    <div class="stack"><h2>Previous entries</h2>
+    <div class="panel">${[...s.journal].reverse().filter(v=>v!==existing).map(v=>`<div class="history-line"><h3>${dateLabel(v.date)}</h3><small class="sm">Energy ${v.energy} · Recovery ${v.recovery} · Pain ${v.pain}</small><p class="sm lognote">${esc(v.note)}</p></div>`).join('')||'<p class="muted">Your previous entries will appear here.</p>'}</div>
     ${pledge}</div></div>`;
 }
 function saveJournal(f){
   const data=Object.fromEntries(new FormData(f)),entry={date:new Date().toISOString(),note:data.note,energy:+data.energy,recovery:+data.recovery,pain:+data.pain};
   const old=todayJournal();
   if(old)s.journal[s.journal.indexOf(old)]=entry;else s.journal.push(entry);
-  dirty=false;const ok=save();navigate('home');if(ok)tell('Diario actualizado');
+  dirty=false;const ok=save();navigate('home');if(ok)tell('Journal updated');
 }
 function settings(){
-  show('Olympus X',`<div class="kicker">v0.2.0 · Rehab</div>${pledge}
-    <label class="line side-info">${icon('sound')} Aviso al terminar el descanso<input type="checkbox" id="sound" ${s.sound?'checked':''}></label>
-    <p class="hint sm">El sonido y la vibración dependen del navegador. El tiempo se actualiza al volver a la app.</p>
-    <button data-action="month" class="plain">${icon('date')} Inicio del ciclo · ${monthLabel(s.month)}</button>
-    <div class="side-info"><h3>Mis datos</h3><p class="hint sm">Se guardan en este navegador, sin sincronización. Exporta una copia antes de cambiar de dispositivo o de dirección web. El archivo contiene tu diario y tus medidas.</p>
-    <button class="secondary full space" data-action="export">${icon('save')} Exportar copia JSON</button>
-    <button class="secondary full sm" data-action="import">Importar copia de v0.2.0</button>
-    ${s.legacy?'<p class="hint sm">Se incorporaron registros de la v0.1.0.</p>':''}
-    </div><div class="side-info"><h3>Cambios de versión</h3>
-    <p class="hint sm"><b>0.2.0</b> · Rehab, Fuerza e Hipertrofia. Metas editables, pausas, sesiones parciales, historial y respaldo manual.</p>
-    <p class="hint sm"><b>0.1.0</b> · Calibración, registro de series, medidas y diario.</p></div>
-    <button class="plain danger space" data-action="erase">Borrar datos locales</button>`);
+  show('Olympus X',`<div class="kicker">v0.3.0 · Form Guide</div>${pledge}
+    <label class="line side-info">${icon('sound')} Rest timer alert<input type="checkbox" id="sound" ${s.sound?'checked':''}></label>
+    <p class="hint sm">Sound and vibration depend on your browser. The timer catches up when you reopen the app.</p>
+    <button data-action="month" class="plain">${icon('date')} Cycle start · ${monthLabel(s.month)}</button>
+    <div class="side-info"><h3>My data</h3><p class="hint sm">Data stays in this browser. Export a backup before changing devices or web addresses. It includes your journal and measurements.</p>
+    <button class="secondary full space" data-action="export">${icon('save')} Export JSON backup</button>
+    <button class="secondary full sm" data-action="import">Import v0.2 or v0.3 backup</button>
+    ${s.legacy?'<p class="hint sm">Records from v0.1.0 were imported.</p>':''}
+    </div><div class="side-info"><h3>Release notes</h3>
+    <p class="hint sm"><b>0.3.0</b> · English interface and animated form guides with two views, playback controls and technique tips.</p>
+    <p class="hint sm"><b>0.2.0</b> · Rehab, Strength and Hypertrophy. Editable targets, timers, partial workouts, history and manual backups.</p>
+    <p class="hint sm"><b>0.1.0</b> · Calibration, set logging, measurements and journal.</p></div>
+    <button class="plain danger space" data-action="erase">Erase local data</button>`);
 }
 function download(){
-  const data=JSON.stringify({app:'olympus-x',version:'0.2.0',saved:new Date().toISOString(),data:s},null,2);
+  const data=JSON.stringify({app:'olympus-x',version:'0.3.0',saved:new Date().toISOString(),data:s},null,2);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.download='Olympus-X-'+nowDay()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
@@ -431,19 +545,19 @@ $('restore').onchange=async e=>{
   try{
     if(file.size>20000000)throw Error();
     const restored=parseBackup(await file.text());
-    confirmBox('Importar copia',`Reemplazará los datos de esta versión en este navegador por ${restored.sessions.length} sesiones guardadas, ${Object.keys(restored.drafts).length} en curso, ${restored.journal.length} entradas y ${restored.checkins.length} medidas. Guarda una copia antes de continuar.`,'Importar',()=>{
+    confirmBox('Import backup',`This replaces data in this browser with ${restored.sessions.length} saved workouts, ${Object.keys(restored.drafts).length} in progress, ${restored.journal.length} journal entries and ${restored.checkins.length} check-ins. Export your current data first.`,'Import',()=>{
       const old=s;s=restored;if(!save()){s=old;return}
-      dirty=false;navigate('home');tell('Copia importada');
+      dirty=false;navigate('home');tell('Backup imported');
     });
-  }catch{show('Archivo incompatible','<p>Selecciona una copia JSON de Olympus X v0.2.0. Se conservaron tus registros.</p>')}
+  }catch{show('Incompatible file','<p>Choose an Olympus X v0.2 or v0.3 JSON backup. Your records are unchanged.</p>')}
 };
 const actions={
   settings,start,skip:()=>skip('skip'),pain,finish,month:monthDialog,close:closeModal,
-  ready:stopTimer,undo:()=>confirmBox('Deshacer serie','Se eliminará la última serie de este ejercicio.','Deshacer',undo),
+  ready:stopTimer,undo:()=>confirmBox('Undo set','This removes the last set of this exercise.','Undo',undo),
   'undo-rest':undo,resume:()=>{const a=active();delete a.skip[a.i];save();navigate('work')},
   export:download,import:()=>$('restore').click(),
-  erase:()=>confirmBox('Borrar datos de Olympus X','Se eliminarán las sesiones, los ajustes, las medidas y el diario de este navegador, incluida la calibración anterior. Esta acción es irreversible.','Borrar todo',()=>{
-    try{localStorage.removeItem('olympusState');localStorage.removeItem(KEY);location.reload()}catch{alertStorage('No se pudieron borrar los datos locales.')}
+  erase:()=>confirmBox('Erase Olympus X data','This permanently deletes your workouts, settings, measurements and journal in this browser, including previous calibration data.','Erase everything',()=>{
+    try{localStorage.removeItem('olympusState');localStorage.removeItem(KEY);location.reload()}catch{alertStorage('Unable to erase local data.')}
   })
 };
 document.addEventListener('click',e=>{
@@ -453,6 +567,7 @@ document.addEventListener('click',e=>{
   else if(ds.action)actions[ds.action]();
   else if(ds.plan)selectDay(ds.plan);
   else if(ds.continue){s.selected=ds.continue;start()}
+  else if(ds.watch)guideDialog(ds.watch);
   else if(ds.edit!=null)edit(+ds.edit);
   else if(ds.jump!=null)jump(+ds.jump);
   else if(ds.extra)addTime(+ds.extra);
@@ -461,7 +576,7 @@ document.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='sound'){s.sound=el.checked;save()}
   if(el.form?.id==='entry-form')dirty=true;
-  if(el.type==='range')el.parentElement.querySelector('output').value=el.value+' / 10';
+  if(el.type==='range'&&el.form?.id==='entry-form')el.parentElement.querySelector('output').value=el.value+' / 10';
   if(el.form?.id==='metrics-form')el.form.elements.w.setCustomValidity('');
   if(el.name==='reps')el.setCustomValidity('');
 });
@@ -472,12 +587,11 @@ document.addEventListener('submit',e=>{
   if(f.id==='metrics-form')saveMeasures(f);
   if(f.id==='entry-form')saveJournal(f);
   if(f.id==='edit-form')editSave(f);
-  if(f.id==='month-form'){s.month=f.elements.month.value;save();closeModal();if(page==='home')navigate(page,true);tell('Mes actualizado')}
+  if(f.id==='month-form'){s.month=f.elements.month.value;save();closeModal();if(page==='home')navigate(page,true);tell('Month updated')}
 });
-$('nav').setAttribute('aria-label','Navegación principal');
+$('nav').setAttribute('aria-label','Main navigation');
 document.querySelector('.settings').innerHTML=icon('settings');
 navigate(active()?.rest?'work':'home');
 if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('.github.io')){
-  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>alertStorage('Esta vez Olympus X solo está disponible con conexión.'));
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>alertStorage('Olympus X requires an internet connection for now.'));
 }
-

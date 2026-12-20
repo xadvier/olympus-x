@@ -128,3 +128,65 @@ dialog{border-radius:22px 22px 0 0;width:100%;max-width:100%;margin:auto 0 0}.mo
 .meta-icon{flex-shrink:0}
 .move .desc small{overflow-wrap:normal}
 [data-action=month]:first-letter{text-transform:uppercase}
+
+/* Exercise previews and animated form guide */
+.move{padding-block:7px}
+.move-open,.history-guide,.controls,.controls button,.technique summary{display:flex;align-items:center}
+.move-open{flex:1;min-width:0;gap:10px;min-height:66px;text-align:left;padding-block:5px}
+.preview{width:75px;aspect-ratio:1.25;border:1px solid #454139;border-radius:12px;overflow:hidden;flex:none;position:relative;background:radial-gradient(ellipse at 50% 37%,#45423c,#242528 80%)}
+.preview canvas,.stage canvas{display:block;width:100%;height:auto}
+.preview span{position:absolute;bottom:2px;right:2px;display:grid;place-items:center;border-radius:100%;width:21px;height:21px;background:var(--gold);color:#1c1914;box-shadow:0 1px 4px #08080866}
+.preview svg{width:12px;height:12px}
+.history-guide{gap:8px;text-align:left;min-height:44px}
+.history-guide svg{width:16px;color:var(--gold)}
+.guide{margin:10px 0 6px}
+.guide-box{background:#101113;border:1px solid #36373a;overflow:hidden;border-radius:15px}
+.stage{position:relative;background:radial-gradient(ellipse at 50% 33%,#37393d,#202227 64%,#17191c);overflow:hidden}
+.stage:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#ffffff06 1px,transparent 1px) 50% 50%/32px 32px,linear-gradient(#ffffff06 1px,transparent 1px) 50% 50%/32px 32px;pointer-events:none}
+.stage canvas{position:relative;max-height:316px;object-fit:contain;margin:auto}
+.phase:not(:empty){position:absolute;top:10px;left:12px;font:italic 1.6rem var(--serif);color:var(--gold)}
+.controls{gap:7px;padding:3px 9px 3px 4px;min-height:51px;border-top:1px solid #ffffff10}
+.controls button{flex:none;justify-content:center;border-radius:9px;min-width:44px;height:44px;gap:5px;font-size:.84rem;font-weight:650;color:#f7f3ea}
+.controls svg{width:18px;height:18px}
+.controls .playback{color:var(--gold)}
+.playback svg{stroke-width:3.8;width:21px;height:21px}
+.controls [aria-pressed=true]{color:var(--gold);background:#382f22;box-shadow:inset 0 0 0 1px #614c2d}
+.controls .angle{padding:0 8px}
+input[type=range].seek{flex:1;min-width:28px;height:44px;cursor:pointer;appearance:none;-webkit-appearance:none;background:linear-gradient(90deg,var(--gold) var(--played),#45464b var(--played)) center / 100% 4px no-repeat;border:0;margin-right:4px}
+.seek::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--gold)}
+.seek::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--gold)}
+.technique summary{cursor:pointer;gap:8px;list-style:none;min-height:43px;color:var(--gold);font-size:.93rem;font-weight:600}
+.technique summary::-webkit-details-marker{display:none}
+.technique summary svg{width:17px;height:17px}
+.technique summary svg:last-child{margin-left:auto;transform:rotate(90deg)}
+.technique[open] summary svg:last-child{transform:rotate(-90deg)}
+.technique p{font-size:.93rem;color:#d9d9d7;margin:0 0 10px}
+.technique b{margin-right:4px;color:#fff}
+.guide+#set-form,.guide+#edit-form{margin-top:6px}
+.guide+form .fields{margin-top:0}
+dialog:has([data-guide]){width:min(530px,94vw)}
+@media(max-width:760px){
+ .move{padding-block:7px;gap:10px}.move-open{min-height:60px;gap:6px}
+ .preview{width:64px;border-radius:10px}.preview span{width:18px;height:18px}
+ .preview svg{width:11px;height:11px}
+ dialog:has([data-guide]){width:100%;max-height:94dvh}
+ .work-top{margin-bottom:12px}.training .panel{padding-top:9px}
+ .work-title{margin:4px 0}.training .guide{margin:5px 0 0}
+ .training .work-meta button{min-height:36px}
+ .training .panel .line .plain{font-size:.9rem}
+ .training .stage canvas{max-height:230px}
+}
+@media(max-width:370px){
+ .move{padding-inline:8px;gap:8px}.preview{width:55px}
+ .controls{gap:3px;padding-right:4px}
+ .controls .angle{padding-inline:5px}.move strong{font-size:.91rem}
+ .hero.long h1{font-size:2.2rem}
+}
+
+#review{margin-top:5px}
+.timer .chips{margin-top:6px}
+.timer.reviewing .dial{background:none;width:100%;height:46px;margin:5px 0}
+.timer.reviewing #clock{font-size:2rem;color:var(--gold)}
+.timer.reviewing>p{display:none}
+.timer.reviewing .guide{margin-top:0;text-align:left}
+.timer.reviewing .stage canvas{max-height:218px}

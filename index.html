@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,23 +7,24 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Olympus X">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Olympus X · Entrenamiento</title>
+<title>Olympus X · Workout</title>
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="image" href="olympus.webp">
-<link rel="stylesheet" href="styles.css?v=020">
-<script defer src="plans.js?v=020"></script>
-<script defer src="app.js?v=020"></script>
+<link rel="stylesheet" href="styles.css?v=030">
+<script defer src="plans.js?v=030"></script>
+<script defer src="guides.js?v=030"></script>
+<script defer src="app.js?v=030"></script>
 </head>
 <body>
 <header><div class="head wrap">
-<button class="brand" data-go="home" aria-label="Olympus X · Inicio"><svg aria-hidden="true" viewBox="0 0 48 42" fill="currentColor"><path d="M2 34h8C-1 19 8 2 24 2s25 17 14 32h8l-1 6H29v-6c14-10 9-27-5-27S5 24 19 34v6H3z"/><path d="m15 27 9-15 9 15-9-7z"/></svg>OLYMPUS <b>X</b></button>
-<nav id="nav" aria-label="Principal"></nav>
-<button class="settings" data-action="settings" aria-label="Ajustes de Olympus" title="Ajustes"></button>
+<button class="brand" data-go="home" aria-label="Olympus X · Home"><svg aria-hidden="true" viewBox="0 0 48 42" fill="currentColor"><path d="M2 34h8C-1 19 8 2 24 2s25 17 14 32h8l-1 6H29v-6c14-10 9-27-5-27S5 24 19 34v6H3z"/><path d="m15 27 9-15 9 15-9-7z"/></svg>OLYMPUS <b>X</b></button>
+<nav id="nav" aria-label="Main navigation"></nav>
+<button class="settings" data-action="settings" aria-label="Olympus settings" title="Settings"></button>
 </div></header>
 <div id="warning" role="alert" hidden></div>
-<main class="wrap" id="main"><noscript>Activa JavaScript para usar Olympus X.</noscript></main>
+<main class="wrap" id="main"><noscript>Enable JavaScript to use Olympus X.</noscript></main>
 <dialog id="modal" aria-labelledby="mod-title"></dialog>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="restore" accept="application/json,.json" hidden>
