@@ -1,1 +1,30 @@
-const CACHE='olympus-x-v0.1.0';const ASSETS=['./','./index.html','./styles.css','./app.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));
+// Cache the app shell on GitHub Pages only. Never cache other apps on the same domain.
+const PREFIX='olympus-x-', CACHE=PREFIX+'v0.2.0';
+const paths=['./','./index.html','./styles.css?v=020','./plans.js?v=020','./app.js?v=020','./olympus.webp','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const urls=paths.map(path=>new URL(path,self.registration.scope).href);
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  for(const k of await caches.keys())if(k.startsWith(PREFIX)&&k!==CACHE)await caches.delete(k);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+  const req=event.request;
+  if(req.method!=='GET')return;
+  const url=new URL(req.url);
+  if(req.mode==='navigate')url.search='';
+  if(!urls.includes(url.href))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    try{
+      const res=await fetch(req);
+      if(res.ok&&!res.redirected)await cache.put(url.href,res.clone()).catch(()=>{});
+      return res;
+    }catch{
+      return await cache.match(url.href)||Response.error();
+    }
+  })());
+});

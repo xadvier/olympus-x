@@ -1,152 +1,30 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
-  <meta name="theme-color" content="#0b0b0c" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Olympus X" />
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <title>Project Olympus X</title>
-  <link rel="stylesheet" href="styles.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Olympus X">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Olympus X · Entrenamiento</title>
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" as="image" href="olympus.webp">
+<link rel="stylesheet" href="styles.css?v=020">
+<script defer src="plans.js?v=020"></script>
+<script defer src="app.js?v=020"></script>
 </head>
 <body>
-  <div id="app" class="app-shell">
-    <header class="topbar">
-      <div>
-        <div class="brand-kicker">PROJECT OLYMPUS X</div>
-        <h1 id="screenTitle">Inicio</h1>
-      </div>
-      <div class="version-pill">v0.1.0</div>
-    </header>
-
-    <main>
-      <section id="home" class="screen active">
-        <div class="hero card">
-          <div class="hero-mark">Ω</div>
-          <div class="brand-kicker">SEMPER MELIOR</div>
-          <h2>La disciplina te forja.<br/>La excelencia te distingue.</h2>
-          <p class="muted">Week 0 · Calibration</p>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat card"><span>Recovery</span><strong id="recoveryValue">8/10</strong></div>
-          <div class="stat card"><span>Peso</span><strong id="weightValue">226 lb</strong></div>
-        </div>
-
-        <div class="card mission-card">
-          <div class="row between"><div><div class="eyebrow">TODAY'S MISSION</div><h3>Upper Calibration</h3></div><span class="gold">01</span></div>
-          <div class="progress"><div style="width:0%" id="homeProgress"></div></div>
-          <p class="muted" id="missionMeta">4 ejercicios · ~45 min</p>
-          <button class="primary" data-nav="train">START MISSION</button>
-        </div>
-
-        <div class="card compact">
-          <div class="row between"><strong>Journal de hoy</strong><span class="muted" id="journalStatus">Pendiente</span></div>
-        </div>
-      </section>
-
-      <section id="train" class="screen">
-        <div id="workoutHeader" class="card compact">
-          <div class="eyebrow">WEEK 0 · CALIBRATION</div>
-          <div class="row between"><h2>Upper Calibration</h2><span id="exerciseCounter">1/4</span></div>
-          <div class="progress"><div id="workoutProgress" style="width:0%"></div></div>
-        </div>
-
-        <div id="exerciseCard" class="card exercise-card">
-          <div class="eyebrow" id="exerciseCategory">UPPER CHEST</div>
-          <h2 id="exerciseName">Smith Incline Press</h2>
-          <p class="muted" id="exercisePrescription">3 × 8–12 · RIR 2 · Rest 2:30</p>
-
-          <div class="history-box">
-            <span>Última referencia</span>
-            <strong id="lastPerformance">Sin historial</strong>
-          </div>
-
-          <div id="setsContainer"></div>
-
-          <div class="set-entry">
-            <label>Peso<input id="weightInput" inputmode="decimal" type="number" step="2.5" placeholder="100" /></label>
-            <label>Reps<input id="repsInput" inputmode="numeric" type="number" min="1" max="50" placeholder="10" /></label>
-            <label>RIR<select id="rirInput"><option>4</option><option>3</option><option selected>2</option><option>1</option><option>0</option></select></label>
-          </div>
-          <button id="completeSetBtn" class="primary">COMPLETE SET</button>
-          <button id="nextExerciseBtn" class="secondary" hidden>NEXT EXERCISE</button>
-        </div>
-
-        <div id="restOverlay" class="rest-overlay" hidden>
-          <div class="rest-card">
-            <div class="eyebrow">DESCANSO</div>
-            <h2 id="restExercise">Smith Incline Press</h2>
-            <div id="countdown" class="countdown">02:30</div>
-            <p class="muted" id="nextSetTarget">Próxima serie · objetivo 8–12 reps · RIR 2</p>
-            <div class="rest-actions">
-              <button data-add="15">+15s</button><button data-add="30">+30s</button><button data-add="60">+60s</button>
-            </div>
-            <button id="skipRestBtn" class="secondary">READY NOW</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="progress" class="screen">
-        <div class="card">
-          <div class="eyebrow">BASELINE</div><h2>Progreso</h2>
-          <div class="form-stack">
-            <label>Peso actual (lb)<input id="progressWeight" type="number" step="0.1" /></label>
-            <label>Cintura (in)<input id="waistInput" type="number" step="0.1" placeholder="Ej. 40.0" /></label>
-            <label>Hombros (in)<input id="shouldersInput" type="number" step="0.1" placeholder="Ej. 51.0" /></label>
-            <button id="saveProgressBtn" class="primary">SAVE CHECK-IN</button>
-          </div>
-        </div>
-        <div class="card compact">
-          <div class="row between"><span>Check-ins guardados</span><strong id="checkinCount">0</strong></div>
-        </div>
-      </section>
-
-      <section id="journal" class="screen">
-        <div class="card">
-          <div class="eyebrow">OLYMPUS JOURNAL</div><h2>¿Cómo mejoraste hoy?</h2>
-          <div class="form-stack">
-            <label>Energía <span id="energyLabel">7</span>/10<input id="energyInput" type="range" min="1" max="10" value="7" /></label>
-            <label>Recuperación <span id="recoveryLabel">8</span>/10<input id="journalRecoveryInput" type="range" min="1" max="10" value="8" /></label>
-            <label>Dolor articular <span id="painLabel">0</span>/10<input id="painInput" type="range" min="0" max="10" value="0" /></label>
-            <label>Nota<textarea id="journalNote" rows="5" placeholder="Qué mejoró, qué se sintió difícil, qué ajustarías..."></textarea></label>
-            <button id="saveJournalBtn" class="primary">SAVE JOURNAL</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="olympus" class="screen">
-        <div class="card hero small">
-          <div class="hero-mark">Ω</div><div class="brand-kicker">PROJECT OLYMPUS X</div><h2>Semper Melior</h2><p class="muted">La disciplina te forja. La excelencia te distingue.</p>
-        </div>
-        <div class="card">
-          <div class="eyebrow">CHANGELOG</div>
-          <h3>v0.1.0 · Foundation</h3>
-          <ul class="changelog">
-            <li>Dashboard mobile-first.</li>
-            <li>Workout logging: peso, reps y RIR.</li>
-            <li>Countdown automático por ejercicio.</li>
-            <li>Extensiones +15 / +30 / +60 s.</li>
-            <li>Journal diario.</li>
-            <li>Check-ins de progreso.</li>
-            <li>Persistencia local con LocalStorage.</li>
-          </ul>
-        </div>
-        <div class="card compact"><div class="row between"><span>Data</span><button id="resetDataBtn" class="text-btn">Reset demo data</button></div></div>
-      </section>
-    </main>
-
-    <nav class="bottom-nav">
-      <button class="nav-btn active" data-nav="home"><span>⌂</span><small>Home</small></button>
-      <button class="nav-btn" data-nav="train"><span>◉</span><small>Train</small></button>
-      <button class="nav-btn" data-nav="progress"><span>↗</span><small>Progress</small></button>
-      <button class="nav-btn" data-nav="journal"><span>✎</span><small>Journal</small></button>
-      <button class="nav-btn" data-nav="olympus"><span>Ω</span><small>Olympus</small></button>
-    </nav>
-  </div>
-  <script src="app.js"></script>
-</body>
-</html>
+<header><div class="head wrap">
+<button class="brand" data-go="home" aria-label="Olympus X · Inicio"><svg aria-hidden="true" viewBox="0 0 48 42" fill="currentColor"><path d="M2 34h8C-1 19 8 2 24 2s25 17 14 32h8l-1 6H29v-6c14-10 9-27-5-27S5 24 19 34v6H3z"/><path d="m15 27 9-15 9 15-9-7z"/></svg>OLYMPUS <b>X</b></button>
+<nav id="nav" aria-label="Principal"></nav>
+<button class="settings" data-action="settings" aria-label="Ajustes de Olympus" title="Ajustes"></button>
+</div></header>
+<div id="warning" role="alert" hidden></div>
+<main class="wrap" id="main"><noscript>Activa JavaScript para usar Olympus X.</noscript></main>
+<dialog id="modal" aria-labelledby="mod-title"></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="restore" accept="application/json,.json" hidden>
+</body></html>
