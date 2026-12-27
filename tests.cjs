@@ -110,15 +110,105 @@ const page=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const worker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 assert.equal(manifest.lang,'en');
 assert.match(page,/<html lang="en">/);
-assert.match(page,/guides\.js\?v=030/);
+assert.match(page,/guides\.js\?v=040/);
 for(const [,filename] of page.matchAll(/(?:href|src)="([^"]+)"/g)){
   assert(worker.includes("'./"+filename+"'"),filename+' offline');
   assert(fs.existsSync(path.join(root,filename.split('?')[0])));
 }
-assert.match(worker,/v0\.3\.0/);
+assert.match(worker,/v0\.4\.0/);
 assert.match(source,/olympusX\.v2/);
-for(const version of ['0.2.0','0.3.0']){
+for(const version of ['0.2.0','0.3.0','0.4.0']){
   const restored=parse(JSON.stringify({app:'olympus-x',version,data:s}));
   assert.equal(restored.sessions.length,s.sessions.length);
 }
-console.log('OK: English interface, '+names.size+' exercise guides, both cameras, joint checks, offline manifest, v0.2 and v0.3 backups');
+console.log('OK: English interface, '+names.size+' exercise guides, both cameras, joint checks, offline manifest, v0.2–v0.4 backups');
+// 0.4: filters, equipment choices, note-only sessions and split records.
+const map=require('./focus.js');
+for(const program of Object.values(list)){
+  const panel=map.panel(program.items,ox);
+  assert.equal((panel.match(/data-zone=/g)||[]).length,6);
+  const byZone=ox.zones.map((_,i)=>program.items.filter(e=>ox.focus(e.name)===i));
+  assert.equal(byZone.flat().length,program.items.length);
+  for(const entry of program.items){
+    assert(ox.needs(entry.name).every(key=>Object.hasOwn(ox.kit,key)));
+    for(const variant of ox.alternatives(entry.name)){
+      assert(names.has(variant));
+      assert(guides.library[variant]);
+      assert.equal(ox.focus(entry.name),ox.focus(variant));
+    }
+  }
+}
+assert.equal(list['rehab-0'].items.filter(e=>ox.focus(e.name)===0).length,3);
+assert(ox.available('Smith Incline Press'));
+assert(!ox.available('Dumbbell Bench Press',['db']));
+assert(!ox.available('Machine Leg Press'));
+assert(ox.available('Kettlebell Goblet Squat'));
+const state=ox.fresh(),id='rehab-0';
+const session=state.drafts[id]=createSession(id,{});
+assert(ox.splitDefault(session.items[0].name));
+const renderLog=vm.runInNewContext(source.slice(source.indexOf('function stepper('),source.indexOf('function adjustSet('))+'\nquickLog',
+  {OX:ox,pendingInputs:new WeakMap(),esc:String,icon:()=>''});
+const oldSet={reps:18,load:null,rir:null};
+const initialLog=renderLog(session,session.items[0],0,oldSet);
+assert.match(initialLog,/name="split"[^>]* checked/);
+assert.match(initialLog,/name="left"[^>]*value="18"[^>]*required >/);
+assert.match(initialLog,/name="right"[^>]*value="18"[^>]*required >/);
+assert.doesNotMatch(renderLog(session,session.items[0],1,oldSet),/name="split"[^>]* checked/);
+assert.doesNotMatch(renderLog(session,session.items[1],0,oldSet),/name="split"[^>]* checked/);
+assert.match(renderLog(session,session.items[1],1,{left:17,right:19}),/name="split"[^>]* checked/);
+const note='Light band <test> & "check"';
+session.notes[0]=note;
+assert.equal(ox.canChange(session,0),false);
+for(const invalid of [{left:0,right:0},{left:-1,right:10},{left:20},{right:5},{left:7,right:5,reps:6},{left:1000,right:3},{left:2,right:3.4}])assert(!record(session,invalid));
+const sample={load:null,left:18,right:20,rir:3};
+assert(record(session,sample));
+assert.equal(count(session),1);
+assert.equal(session.rest.seconds,60);
+assert(!record(session,sample));
+state.equipment=['db','bench','band'];
+const restored04=parse(pack(state));
+const after=restored04.drafts[id];
+assert.equal(after.logs[0][0].left,18);
+assert.equal(after.logs[0][0].right,20);
+assert.equal(after.rest.until,session.rest.until);
+assert.equal(after.notes[0],note);
+assert.equal(restored04.equipment.join(','),'db,bench,band');
+session.rest=null;
+assert(record(session,{left:12,right:0,load:null,rir:null}));
+session.rest=null;
+assert(record(session,{left:0,right:9,load:null,rir:null}));
+assert.equal(session.rest,null);
+const preset={variant:'Dumbbell One-Arm Row',sets:3,reps:'10–12',rest:70};
+assert(ox.customize(state,id,5,preset));
+assert.equal(session.items[5].name,preset.variant);
+assert.equal(session.items[5].gear,'db');
+assert.equal(list[id].items[5].name,'Cable Seated Row');
+assert.equal(ox.items('rehab-3',state.custom)[3].name,'Cable Seated Row');
+assert(!ox.customize(state,id,5,{...preset,variant:'Unknown'}));
+session.i=5;assert(record(session,sample));
+assert(!ox.customize(state,id,5,{...preset,variant:'Cable Seated Row'}));
+assert.equal(parse(pack(state)).drafts[id].items[5].name,preset.variant);
+archive(state,id,false);
+assert(ox.customize(state,id,5,list[id].items[5]));
+assert.equal(ox.items(id,state.custom)[5].name,'Cable Seated Row');
+const saved04=parse(pack(state)).sessions[0];
+assert.equal(saved04.items[5].name,preset.variant);
+assert.equal(saved04.notes[0],note);
+assert.equal(saved04.logs[5][0].right,20);
+for(const mutate of [x=>x.sessions[0].notes[0]=42,x=>x.sessions[0].items[5].name='<b>bad</b>',x=>x.sessions[0].logs[0][0].right=-1,x=>x.equipment=['unknown'],x=>x.custom[id+'_5']={...preset,variant:'random'}]){
+  const bad=structuredClone(state);mutate(bad);assert.throws(()=>parse(pack(bad)));
+}
+state.drafts[id]=createSession(id,{});
+state.drafts[id].notes[1]='Setup only';
+archive(state,id,false);
+assert.equal(parse(pack(state)).sessions[1].notes[1],'Setup only');
+const before04=fresh();
+delete before04.equipment;
+const beforeDraft=before04.drafts[id]=createSession(id,{});
+delete beforeDraft.notes;
+assert(record(beforeDraft,{reps:20,load:null,rir:null}));
+const legacy03=parse(pack(before04));
+assert.equal(legacy03.drafts[id].logs[0][0].reps,20);
+assert.equal(legacy03.drafts[id].rest.seconds,60);
+assert.match(page,/focus\.js\?v=040/);
+console.log('OK: 11 maps, all equipment choices, single and per-side logs, exercise notes, history, old and new backups');

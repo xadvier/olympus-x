@@ -190,3 +190,102 @@ dialog:has([data-guide]){width:min(530px,94vw)}
 .timer.reviewing>p{display:none}
 .timer.reviewing .guide{margin-top:0;text-align:left}
 .timer.reviewing .stage canvas{max-height:218px}
+/* Training experience */
+[hidden]{display:none!important}
+.programs{margin:0 auto 17px;max-width:100%;gap:3px}
+.programs button{min-height:44px}
+.home-grid{margin-top:22px}
+.day-switch{margin:0 0 14px}
+.day-switch .tabs button{min-height:44px}
+.muscle-panel{padding:10px 18px 14px;background:radial-gradient(ellipse at 22% 56%,#242528 0,transparent 56%),var(--panel)}
+.muscle-panel .line{margin-bottom:6px;gap:5px}
+.muscle-panel h2{font-size:1.12rem}
+.focus-all{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-size:.89rem;font-weight:600;color:var(--gold)}
+.focus-all span,.zones span{font-variant-numeric:tabular-nums}
+.focus-all span{min-width:25px;padding:3px 5px;border-radius:9px;background:#383024}
+.muscle-stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(123px,1fr);gap:16px;align-items:center}
+.figures{display:block;width:100%;height:auto;max-height:242px;touch-action:manipulation}
+.figures path{stroke:#191a1c;stroke-width:1.12;stroke-linejoin:round;fill:#555860}
+.figures .shadow{fill:#41444a}
+.figures .included path{fill:#baa078}
+.figures .included .shadow{fill:#897456}
+.figures .lit path{fill:#f1c479}
+.figures .lit .shadow{fill:#c9974d}
+.figures .enabled{cursor:pointer}
+.zones{display:grid;gap:2px}
+.zones button{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 12px;min-height:44px;border-radius:10px;font-size:.97rem;color:#d3d4d9;font-weight:500}
+.zones button span{color:#c1c3c7;font-size:.915rem}
+.zones button[aria-pressed=true]{background:#3d3425;color:#ffdaa1;box-shadow:inset 0 0 0 1px #af8a4a59}
+.zones button[aria-pressed=true] span{color:var(--gold)}
+.zones button:disabled{opacity:.48}
+.focus-heading{margin:14px 1px 7px;flex-wrap:wrap;gap:1px 9px}
+.focus-heading h2{font-size:1.15rem}
+.focus-heading .plain{font-size:.88rem;min-height:44px;gap:5px}
+.home-grid .move{padding-right:9px;gap:12px}
+.home-grid .move .edit-row{display:grid;place-items:center;min-height:44px;min-width:44px;margin-left:-8px;border-radius:10px;color:var(--gold)}
+.edit-row svg{width:17px;height:17px}
+.home-grid .list>.move:first-child,.home-grid .move[hidden]+.move{border-top:0}
+.kit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+.kit-grid label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.kit-grid input,.switch-sides input{margin:0}
+.swap-label{display:block;margin-top:14px}
+.swap-label select{padding-inline:8px;max-width:100%;text-overflow:ellipsis}
+.quick{margin-top:5px;border-top:1px solid var(--line)}
+.quick .quick-top{min-height:56px;gap:4px}
+.switch-sides,.rir{display:flex;align-items:center;gap:9px;font-size:.935rem;min-height:44px;cursor:pointer}
+.rir select{margin:0;min-height:44px;padding:6px 9px;width:71px;font-variant-numeric:tabular-nums}
+.stepper,.adjust{display:flex;align-items:center}
+.stepper{justify-content:space-between;min-height:56px;gap:4px}
+.stepper label{color:var(--fg);font-size:.96rem;font-weight:500}
+.adjust{padding:3px;background:#101113;border-radius:13px;gap:4px}
+.adjust button{flex:none;width:46px;min-height:44px;color:var(--gold);font-size:1.42rem;border-radius:10px;background:var(--soft);font-weight:500}
+.adjust input{font-size:1.08rem;width:90px;border:none;min-height:44px;text-align:center;margin:0;padding:4px 0;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.adjust input::placeholder{font-size:.85rem;color:#a8aaae}
+.adjust input::-webkit-inner-spin-button,.adjust input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.quick-help{font-size:.83rem;margin-top:5px}
+.log-set{margin-top:13px}
+.exercise-notes{margin-top:7px;border-block:1px solid var(--line)}
+.exercise-notes .summary{padding:13px 0;color:var(--gold);font-size:.95rem;justify-content:flex-start}
+.exercise-notes .summary:after{margin-left:auto}
+.exercise-notes .summary svg{width:17px;height:17px}
+.exercise-notes .last{margin:0 0 10px}
+.exercise-notes textarea{min-height:84px;margin-top:0}
+.exercise-notes small{display:block;margin:4px 0 12px}
+.set{grid-template-columns:28px minmax(0,1fr) minmax(0,1.25fr) minmax(50px,.62fr)}
+.set span{overflow-wrap:anywhere}
+@media(hover:hover){.zones button:not(:disabled):hover,.edit-row:hover,.programs button:not(.on):hover{background:#ffffff0b}.figures .enabled:hover path{fill:#e1c18f}}
+@media(max-width:960px){
+ .day-switch{flex-wrap:wrap}.day-switch h2{display:none}.muscle-stage{gap:4px}
+ .home-grid .move{padding-right:4px;gap:8px}.home-grid .move .edit-row{margin-left:-5px}
+ .home-grid .tail svg{display:none}.home-grid .move-open{gap:4px}
+}
+@media(max-width:760px){
+ .programs{margin-bottom:12px}.programs button{font-size:.86rem;flex:auto;padding-inline:6px}
+ .home-grid{margin-top:12px}.day-switch{margin:0 0 12px}
+ .home-grid .hero{min-height:0}
+ .muscle-panel{padding:6px 11px 9px}.muscle-panel h2{font-size:1.04rem}
+ .muscle-panel .line{margin:0 4px 2px}
+ .zones{gap:0}.zones button{padding:0 9px;font-size:.875rem}
+ .focus-all{font-size:.83rem}
+ .focus-heading h2{font-size:1.03rem}.focus-heading .plain{font-size:.83rem}
+ .programs+.hero{min-height:202px;padding:16px 19px}
+ .programs+.hero h1{font-size:2.25rem;margin:8px 0 10px}.programs+.hero h1 em{margin-top:2px;font-size:.85em}
+ .programs+.hero.long h1{font-size:clamp(1.7rem,7.6vw,2.25rem)}.programs+.hero .primary{margin-top:16px}
+ .home-grid .move strong{font-size:.93rem}.home-grid .move .tail{font-size:.81rem}
+ .home-grid .preview{width:58px}.home-grid .move{padding-inline:10px 3px}
+ .stepper{min-height:54px}.stepper label{font-size:.91rem}
+ .adjust input{width:78px}
+ .training .quick .quick-top{min-height:54px}.training .quick{margin-top:0}
+ .training .technique summary{min-height:42px}
+ .training .stage canvas{max-height:175px}
+}
+@media(max-width:370px){
+ .programs{gap:2px}.programs button{font-size:.78rem;padding-inline:3px}
+ .muscle-panel{padding-inline:8px}.muscle-stage{grid-template-columns:minmax(0,1.45fr) minmax(111px,1fr)}
+ .zones button{padding:0 6px;font-size:.81rem}.zones button span{font-size:.83rem}
+ .focus-heading h2{font-size:.98rem}.focus-heading .plain svg{display:none}
+ .home-grid .preview{width:49px;min-height:44px}
+ .adjust{gap:1px}.adjust input{width:65px}.adjust button{width:44px}
+ .stepper label{font-size:.85rem}.set{font-size:.82rem;padding-inline:2px}
+ .kit-grid{grid-template-columns:1fr}
+}

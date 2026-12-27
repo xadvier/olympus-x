@@ -1,4 +1,4 @@
-# Project Olympus X · v0.3.0
+# Project Olympus X · v0.4.0
 
 **Semper Melior**
 
@@ -6,9 +6,18 @@ Discipline forges you. Excellence sets you apart.
 
 [Open Olympus X](https://xadvier.github.io/olympus-x/)
 
+## Training Experience
+
+- Switch between **Rehab**, **Strength**, **Hypertrophy** and **Base** (Calibration) at the top of Home. Each day keeps its own workout in progress.
+- Tap a highlighted area on either figure in **Muscle focus** or choose a group by name. Counts reflect the primary focus of each exercise. Tap **All exercises** to clear the filter. A filter never removes exercises from the workout.
+- Tap an exercise name to train at that point in the workout. An active rest timer takes priority. Tap the pencil to edit targets or pick a variation when available.
+- Choose **My equipment** to filter available variations. The starting selection includes dumbbells, a bench, a kettlebell, a trap bar, a Smith machine, cables and bands. Swaps apply only to the selected program day, including future repetitions of that day. **Restore defaults** resets the exercise and its targets. To preserve a workout record, swap before logging a set, writing a note or skipping that exercise. Past workouts keep their own movements.
+- Use **+** and **−** for one rep or 5 lb per tap, or type an exact number. **Track sides** records left and right reps with one shared weight and one rest timer. Enter zero for an untrained side. Confirm the prefilled values before logging.
+- **Exercise notes** saves as you type. Check **Progress** for saved notes or expand the notes section on the next workout to see the last note for that movement.
+
 ## Form Guide
 
-Tap the play badge beside an exercise to see its animation and tips. Tap the exercise name on Home to change sets, reps or rest. During a workout, the current exercise appears above the log. Use **Review form** during a rest period to watch the movement while the timer continues. In Progress, open a saved workout and tap an exercise to review its demonstration.
+Tap the play badge beside an exercise to see its animation and tips. Tap the pencil on Home to change sets, reps or rest. During a workout, the current exercise appears above the log. Use **Review form** during a rest period to watch the movement while the timer continues. In Progress, open a saved workout and tap an exercise to review its demonstration.
 
 - Pause or play the loop. Drag the slider to inspect a position.
 - Tap **0.5×** for half speed. Tap again to return to normal speed.
@@ -37,7 +46,8 @@ Rehab Day 1 is the initial workout. January 2027 is an editable reference month.
 | Hypertrophy | Push, Pull, Legs | 26, 24, 24 |
 | Calibration | Upper | 12 |
 
-- **0.3.0** adds English navigation, exercise previews and interactive guides for every exercise across all four blocks. Face Pull and Cable Rope Face Pull use the same rope variation.
+- **0.4.0** adds the muscle map, program switcher, exercise swaps, quick controls, per-side reps and exercise notes.
+- **0.3.0** added English navigation, exercise previews and interactive guides for every exercise across all four blocks. Face Pull and Cable Rope Face Pull use the same rope variation.
 - **0.2.0** added the ten JEFIT sessions in the original order with original sets and rep ranges. Olympus X supplies editable rest timer presets.
 - **0.1.0** introduced upper-body calibration, set logging, a rest timer, measurements and the journal.
 
@@ -45,13 +55,13 @@ Rehab Day 1 is the initial workout. January 2027 is an editable reference month.
 
 Data stays in the current browser on this site. There is no account or remote sync. This release keeps the v0.2 storage key and schema. The app can also migrate locally available v0.1 set logs, measurements and the journal, omitting example values. The old copy remains until you erase local data.
 
-Use **Settings → Export JSON backup** before switching devices, sites or browsers. The unencrypted file includes private journal entries and measurements. Keep it private. **Import v0.2 or v0.3 backup** checks the file and asks before replacing data. Avoid logging in two tabs at once.
+Use **Settings → Export JSON backup** before switching devices, sites or browsers. The unencrypted file includes private journal entries and measurements. Keep it private. **Import v0.2–v0.4 backup** checks the file and asks before replacing data. Avoid logging in two tabs at once.
 
 ## Development
 
-Serve this folder with a static web server. No build or external library is required. Run `node tests.cjs` to check sessions, timers, backups, animation coverage, movement and the offline asset list.
+Serve this folder with a static web server. No build or external library is required. Run `node tests.cjs` to check sessions, timers, backups, animation coverage, muscle filters, swaps, notes, per-side reps and the offline asset list.
 
-Publish the app files together at the same GitHub Pages path. The service worker caches the app shell and the local guide renderer after a successful online load. When changing versions, update the cache name and asset URLs in both `index.html` and `sw.js`. Verify the release in Settings. If an older version is still visible, close and reopen the app online without clearing website data.
+Publish the app files together at the same GitHub Pages path. The service worker caches the app shell, muscle map and local guide renderer after a successful online load. When changing versions, update the cache name and asset URLs in both `index.html` and `sw.js`. Verify the release in Settings. If an older version is still visible, close and reopen the app online without clearing website data.
 
 ## Further reading
 

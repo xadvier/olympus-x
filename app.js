@@ -89,14 +89,49 @@ function navigate(dest,keep=false){
     return `<button data-go="${key}" class="nav-item${current?' active':''}" ${current?'aria-current="page"':''}>${icon(symbol)}<span>${title}</span></button>`
   }).join('');
   $('main').innerHTML=({home,plans:library,progress,journal,work})[page]();
+  if(page==='home')filterZone(currentZone);
   if(!keep)window.scrollTo(0,0);
   posters($('main'));
   if(page==='work'&&active()?.rest)restDialog();else syncGuide();
 }
+
+const lastDay=new Map();
+let currentZone=-1;
+function switcher(p){
+  return `<div class="programs tabs" role="group" aria-label="Training program">${Object.entries(plans).map(([group,program])=>{
+    const selected=p.group===group;
+    return `<button aria-label="${program.title}" data-program="${group}" aria-pressed="${selected}" class="${selected?'on':''}">${group==='base'?'Base':program.title}</button>`;
+  }).join('')}</div>`;
+}
+function chooseProgram(group){
+  if(group===list[s.selected].group)return;
+  const ids=plans[group].ids;
+  selectDay(lastDay.get(group)||ids.find(id=>s.drafts[id])||ids[0]);
+}
+function filterZone(zone){
+  if(page!=='home')return;
+  const day=getItems(s.selected),counts=OX.zones.map((_,i)=>day.filter(e=>OX.focus(e.name)===i).length);
+  currentZone=counts[zone]?zone:-1;
+  for(const b of $('main').querySelectorAll('[data-zone]'))b.setAttribute('aria-pressed',String(+b.dataset.zone===currentZone));
+  for(const g of $('main').querySelectorAll('[data-muscle]')){
+    const i=+g.dataset.muscle;
+    g.classList.toggle('enabled',!!counts[i]);
+    g.classList.toggle('lit',i===currentZone);
+    g.classList.toggle('included',currentZone===-1&&!!counts[i]);
+  }
+  for(const row of $('main').querySelectorAll('.move[data-focus]')){
+    row.hidden=currentZone!==-1&&+row.dataset.focus!==currentZone;
+  }
+  $('focus-label').textContent=currentZone<0?'All exercises':`${OX.zones[currentZone]} · ${counts[currentZone]} of ${day.length}`;
+}
+function toggleZone(zone){
+  if(zone>=0&&$('main').querySelector(`[data-zone="${zone}"]`)?.disabled)return;
+  filterZone(currentZone===zone?-1:zone);
+}
 function selectDay(id){
-  const inHome=page==='home' && window.scrollY<90;
+  const inHome=page==='home';
+  lastDay.set(list[s.selected].group,s.selected);currentZone=-1;
   s.selected=id;save();navigate('home',inHome);
-  
 }
 const getItems=id=>s.drafts[id]?.items||items(id,s.custom);
 const heading=(sub,title)=>`<div class="heading"><div class="kicker rule">${sub}</div><h1>${title}</h1></div>`;
@@ -200,29 +235,32 @@ function moveList(day,training=false){
   return `<div class="list">${day.map((e,i)=>{
     const done=a?.logs[i].length||0,skipped=a?.skip[i],changed=s.custom[s.selected+'_'+i];
     const st=skipped?'Skipped':done===e.sets?'Complete':done?done+'/'+e.sets+' sets':'';
-    return `<div class="move ${training&&a.i===i?'current':''}">
+    return `<div class="move ${training&&a.i===i?'current':''}" data-focus="${OX.focus(e.name)}">
       <span class="number">${pad(i+1)}</span>
       <button class="preview" data-watch="${esc(e.name)}" aria-label="Watch ${esc(e.name)}">
         <canvas width="180" height="144" data-poster="${esc(e.name)}" aria-hidden="true"></canvas><span>${icon('play')}</span>
       </button>
-      <button class="move-open" data-${training?'jump':'edit'}="${i}" aria-label="${training?'Go to':'Edit'} ${esc(e.name)}, ${e.sets} sets of ${e.reps}, ${e.rest} seconds${st?', '+st:''}">
+      <button class="move-open" data-${training?'jump':'begin'}="${i}" aria-label="${training?'Go to':'Start at'} ${esc(e.name)}, ${e.sets} sets of ${e.reps}, ${e.rest} seconds${st?', '+st:''}">
       <span class="desc"><strong>${esc(e.name)}</strong><small>${e.sets} × ${e.reps} reps${changed?' · Edited':''}${st?` · <span class="gold">${st}</span>`:''}</small></span>
-      <span class="meta-icon tail">${icon('time')}${clock(e.rest)}</span>${icon('right').replace('<svg ','<svg class="chev" ')}</button></div>`;
+      <span class="meta-icon tail">${icon('time')}${clock(e.rest)}</span>${training?icon('right').replace('<svg ','<svg class="chev" '):''}</button>
+      ${training?'':`<button class="edit-row" data-edit="${i}" aria-label="Edit ${esc(e.name)}">${icon('edit')}</button>`}</div>`;
   }).join('')}</div>`;
 }
 function home(){
   const p=list[s.selected],days=plans[p.group].ids,a=active(),day=getItems(s.selected);
   const done=s.completed[p.group]||[],entries=todayJournal(),w=s.checkins.findLast(x=>x.w);
   const st=a?`${count(a)} / ${sum(day)} sets`:`${sum(day)} sets`;
-  return `<section class="hero ${p.group==='hyper'||p.group==='base'?'long':''}">
+  return `${switcher(p)}<section class="hero ${p.group==='hyper'||p.group==='base'?'long':''}">
   <div class="kicker rule">${a?'Workout in progress':'Up next'}</div>
   <h1>${plans[p.group].title} <em>${p.day}</em></h1>
   <div class="hero-stats"><span class="meta-icon">${icon('db')}${day.length} exercises</span><span class="meta-icon">${icon('layers')}${st}</span></div>
   <button data-action="start" class="primary">${icon('play')}${a?'Resume workout':'Start workout'}</button></section>
-  <div class="grid"><div>
-    <div class="topline"><h2>Exercises</h2>${days.length>1?`<div class="tabs" aria-label="${plans[p.group].title} workouts">${days.map(id=>`<button class="${id===p.id?'on':''}" aria-pressed="${id===p.id}" data-plan="${id}">${list[id].day}</button>`).join('')}</div>`:`<button class="plain" data-go="plans">View workouts</button>`}</div>
+  <div class="grid home-grid"><div>
+    <div class="topline day-switch"><h2>${p.group==='base'?'Week 0':'Training day'}</h2>${days.length>1?`<div class="tabs" aria-label="${plans[p.group].title} workouts">${days.map(id=>`<button class="${id===p.id?'on':''}" aria-pressed="${id===p.id}" data-plan="${id}">${list[id].day}</button>`).join('')}</div>`:`<button class="plain" data-go="plans">View workouts</button>`}</div>
+    ${FocusMap.panel(day)}
+    <div class="line focus-heading"><h2 id="focus-label" aria-live="polite">All exercises</h2><button class="plain" data-action="equipment">${icon('db')} My equipment</button></div>
     ${moveList(day)}
-    <p class="hint space">${icon('edit')} Tap a preview for the form guide or the exercise name to edit sets, reps and rest.</p>
+    <p class="hint space">${icon('edit')} Tap a name to train, a preview for form tips or the pencil to edit targets and equipment. Filters keep your full workout intact.</p>
   </div><aside class="stack">
     <section class="panel">
       <div class="line"><h3>${icon('date')} My cycle</h3><button class="plain" data-action="month">${monthLabel(s.month)}</button></div>
@@ -252,11 +290,37 @@ function library(){
 function monthDialog(){
   show('Start month',`<form id="month-form" class="form"><label>Cycle start month<input name="month" type="month" pattern="[0-9]{4}-(0[1-9]|1[0-2])" value="${s.month}" required></label><p class="hint">You can train on any date. Changing the month keeps your sessions and leaves your schedule open.</p><button class="primary">Save month</button></form>`);
 }
+
+function equipmentDialog(){
+  const kit=s.equipment||OX.defaultKit;
+  show('My equipment',`<p class="hint">Select the equipment you have. This filters exercise swaps. Your original workouts stay available.</p>
+    <form id="equipment-form"><div class="kit-grid space">${Object.entries(OX.kit).map(([k,label])=>`<label><input name="equipment" type="checkbox" value="${k}" ${kit.includes(k)?'checked':''}>${label}</label>`).join('')}</div>
+    <button class="primary full space">Save equipment</button></form>`);
+  $('equipment-form').onsubmit=event=>{
+    event.preventDefault();
+    s.equipment=new FormData(event.target).getAll('equipment');
+    const ok=save();closeModal();if(ok)tell('Equipment saved');
+  };
+}
+const gearText=name=>OX.needs(name).map(k=>OX.kit[k]).join(' + ');
+function swapControl(p,i,day){
+  const base=p.items[i],e=day[i],options=OX.alternatives(base.name);
+  if(!options.length)return `<p class="hint sm">${gearText(e.name)}</p>`;
+  if(!OX.canChange(active(),i))return `<p class="hint sm">This exercise has a log, note or skip. You can swap it next time.</p>`;
+  const available=options.filter(name=>name===e.name||OX.available(name,s.equipment)&&
+    !day.some((item,n)=>n!==i&&(item.name===name||p.items[n].name===name)));
+  if(!available.length)return `<p class="hint sm">No other option fits this day and your equipment. Check My equipment on Home.</p>`;
+  return `<label class="swap-label">Exercise for this day
+    <select name="variant" id="variant" form="edit-form" aria-label="Exercise for this day">${[base.name,...available].map(name=>`<option value="${esc(name)}" ${name===e.name?'selected':''}>${esc(name)}${name===base.name?' (original)':''}</option>`).join('')}</select></label>
+    <p class="hint sm" id="kit-info">${gearText(e.name)}</p>
+    <p class="hint sm">Review the targets for each variation.${p.group==='rehab'?' Check changes with your physical therapist.':''}</p>`;
+}
 function edit(i){
   const p=list[s.selected],e=getItems(p.id)[i],base=p.items[i],a=active(),n=a?.logs[i].length||0;
-  show('Edit exercise',`<h3>${esc(e.name)}</h3>
-    <p class="hint sm">${p.group==='base'?'Week 0':'JEFIT'} · ${base.sets} × ${base.reps} reps</p>
-    ${formGuide(e.name)}
+  show('Edit exercise',`<h3 id="movement-title">${esc(e.name)}</h3>
+    <p class="hint sm">${p.group==='base'?'Week 0':'JEFIT'} · ${esc(base.name)} · ${base.sets} × ${base.reps} reps</p>
+    ${swapControl(p,i,getItems(p.id))}
+    <div id="edit-guide">${formGuide(e.name)}</div>
     <form id="edit-form" data-index="${i}" class="form space">
     <div class="fields"><label>Sets<input name="sets" type="number" inputmode="numeric" min="${Math.max(1,n)}" max="20" required value="${e.sets}"></label>
     <label>Reps or range<input name="reps" required maxlength="9" value="${e.reps}"></label></div>
@@ -264,27 +328,119 @@ function edit(i){
     <p class="hint">Set rest to 0 to disable the timer. Changes apply to ${p.title} and keep your logged sets.</p>
     <button class="primary" type="submit">Save changes</button>
     <button type="button" class="plain" id="defaults" ${n>base.sets?'disabled':''}>Restore defaults</button></form>`);
-  $('defaults').onclick=()=>{const f=$('edit-form');for(const key of ['sets','reps','rest'])f.elements[key].value=base[key];f.requestSubmit()};
+  if($('variant'))$('variant').onchange=event=>{
+    const name=event.target.value;$('movement-title').textContent=name;
+    $('kit-info').textContent=gearText(name);$('edit-guide').innerHTML=formGuide(name);syncGuide();
+  };
+  $('defaults').onclick=()=>{const f=$('edit-form');if($('variant'))$('variant').value=base.name;for(const key of ['sets','reps','rest'])f.elements[key].value=base[key];f.requestSubmit()};
 }
 function editSave(f){
-  const i=+f.dataset.index,key=s.selected+'_'+i,original=list[s.selected].items[i],a=active();
+  const i=+f.dataset.index,a=active();
   const reps=f.elements.reps.value.trim().replace(/\s+/g,'').replace(/-/g,'–');
   if(!/^[1-9]\d{0,2}(?:–[1-9]\d{0,2})?$/.test(reps)||+reps.split('–')[0]>+reps.split('–')[1]){
     f.elements.reps.setCustomValidity('Enter a number or an increasing range such as 10–12.');f.reportValidity();return;
   }
   const data={sets:+f.elements.sets.value,reps,rest:+f.elements.rest.value};
-  if(Object.keys(data).every(k=>original[k]===data[k]))delete s.custom[key];else s.custom[key]=data;
-  if(a)Object.assign(a.items[i],data);
+  const oldName=getItems(s.selected)[i].name;
+  data.variant=$('variant')?.value||oldName;
+  if(!OX.customize(s,s.selected,i,data)){tell('Unable to change this exercise');return}
+  if(oldName!==data.variant){currentZone=-1;if(a)pendingInputs.get(a)?.delete(i)}
   const ok=save();closeModal();navigate(page,true);if(ok)tell('Changes saved');
 }
 
 
-function start(){
-  if(!active())s.drafts[s.selected]=OX.createSession(s.selected,s.custom);
+function start(index){
+  if(!active()){
+    s.drafts[s.selected]=OX.createSession(s.selected,s.custom);
+    if(currentZone>=0)active().i=Math.max(0,active().items.findIndex(e=>OX.focus(e.name)===currentZone));
+  }
+  if(index!=null&&!active().rest)active().i=index;
   save();navigate('work');
 }
 const showLoad=(v,e)=>v==null?(e.gear==='band'?'Band':e.gear==='body'?'Bodyweight':'No weight logged'):v+' lb';
-const result=(l,e)=>`${showLoad(l.load,e)} × ${l.reps}${l.rir!=null?' · RIR '+l.rir:''}`;
+
+// Keep unsubmitted edits separate from the log while jumping between exercises.
+const pendingInputs=new WeakMap();
+function rememberInputs(f){
+  const a=active();
+  if(!a)return;
+  if(!pendingInputs.has(a))pendingInputs.set(a,new Map());
+  pendingInputs.get(a).set(a.i,{
+    split:f.elements.split.checked,
+    ...Object.fromEntries(['load','reps','left','right','rir'].map(k=>[k,f.elements[k].value]))
+  });
+}
+const repLabel=l=>OX.splitReps(l)?`L ${l.left} · R ${l.right}`:`${l.reps} reps`;
+function stepper(key,label,value,off=false){
+  const weight=key==='load',min=key==='reps'?1:0;
+  const hint=weight?'Optional':'0';
+  return `<div class="stepper" ${off?'hidden':''}>
+    <label for="set-${key}">${label}</label>
+    <div class="adjust">
+      <button type="button" data-adjust="${key}" data-dir="-1" aria-label="Decrease ${label}">−</button>
+      <input type="number" id="set-${key}" name="${key}" inputmode="${weight?'decimal':'numeric'}" step="${weight?'any':'1'}" min="${min}" max="${weight?9999:999}" value="${esc(value)}" placeholder="${hint}" ${weight?'':'required'} ${off?'disabled':''}>
+      <button type="button" data-adjust="${key}" data-dir="1" aria-label="Increase ${label}">+</button>
+    </div>
+  </div>`;
+}
+function quickLog(a,e,n,last){
+  const draft=pendingInputs.get(a)?.get(a.i);
+  // Older sessions have a single rep count. Open unilateral exercises with
+  // both sides visible, then follow the lifter's choice within this workout.
+  const split=draft?.split??((!n&&OX.splitDefault(e.name))||!!last&&OX.splitReps(last));
+  const target=parseInt(e.reps,10);
+  const reps=draft?.reps??last?.reps??target;
+  const rir=draft?.rir??last?.rir;
+  return `<form id="set-form" class="quick">
+    <div class="line quick-top"><label class="switch-sides"><input name="split" type="checkbox" ${split?'checked':''}>Track sides</label>
+      <label class="rir">RIR<select name="rir" aria-label="Reps in reserve"><option value="">—</option>${Array.from({length:11},(_,v)=>`<option ${String(rir)===String(v)?'selected':''}>${v}</option>`).join('')}</select></label></div>
+    ${stepper('reps','Reps',reps,split)}
+    ${stepper('left','Left reps',draft?.left??last?.left??reps,!split)}
+    ${stepper('right','Right reps',draft?.right??last?.right??reps,!split)}
+    ${stepper('load','Weight (lb)',draft?.load??last?.load??'')}
+    <p class="meta quick-help">±5 lb · RIR = reps in reserve</p>
+    ${a.id.startsWith('rehab-')&&a.i===0&&n===0?'<p class="hint sm">Review your rehab targets with your physical therapist first.</p>':''}
+    <button class="primary full log-set">${icon('ok')} ${e.rest&&n+1<e.sets?'Log set & start rest':'Log set'}</button>
+  </form>`;
+}
+function adjustSet(button){
+  const key=button.dataset.adjust,input=button.form.elements[key];
+  const step=key==='load'?5:1;
+  const v=Number(input.value||0)+Number(button.dataset.dir)*step;
+  input.value=String(Math.max(+input.min,Math.min(+input.max,+v.toFixed(6))));
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function changeSet(el){
+  const f=el.form;
+  if(el.name==='split'){
+    for(const k of ['reps','left','right']){
+      const input=f.elements[k];
+      input.disabled=(k==='reps')===el.checked;
+      input.closest('.stepper').hidden=input.disabled;
+    }
+  }
+  f.elements.left.setCustomValidity('');
+  rememberInputs(f);
+}
+function exerciseNotes(a,i,e){
+  let prior='';
+  for(let k=s.sessions.length-1;k>=0;k--){
+    const hist=s.sessions[k],idx=hist.items.findIndex(x=>x.name===e.name);
+    if(idx>=0&&hist.notes?.[idx]){prior=hist.notes[idx];break}
+  }
+  const current=a.notes?.[i]||'';
+  return `<details class="exercise-notes" ${current?'open':''}><summary class="summary">${icon('journal')} Exercise notes${prior?' · Previous note':''}</summary>
+    ${prior?`<p class="last lognote hint"><b>Last note</b> · ${esc(prior)}</p>`:''}
+    <textarea id="exercise-note" rows="2" maxlength="1500" aria-label="Exercise note" placeholder="Setup, band color, how each side felt…">${esc(current)}</textarea>
+    <small id="note-state" role="status">Notes save with this workout.</small></details>`;
+}
+function updateNote(value){
+  const a=active();if(!a)return;
+  a.notes??={};
+  if(value.trim())a.notes[a.i]=value;else delete a.notes[a.i];
+  $('note-state').textContent=save()?'Saved on this device':'Unsaved · export a backup';
+}
+const result=(l,e)=>`${showLoad(l.load,e)} · ${repLabel(l)}${l.rir!=null?' · RIR '+l.rir:''}`;
 function previous(e){
   for(let j=s.sessions.length-1;j>=0;j--){
     const hist=s.sessions[j],n=hist.items.findIndex(x=>x.name===e.name);
@@ -300,20 +456,15 @@ function work(){
     <div class="training"><div class="stack">
     <section class="panel"><div class="line"><div class="kicker">${canLog?'Set '+(n+1)+' of '+e.sets:a.skip[i]?'Exercise skipped':'All sets complete'}</div><button class="round" data-edit="${i}" aria-label="Edit targets and rest">${icon('edit')}</button></div>
     <h1 class="work-title">${esc(e.name)}</h1>
-    <div class="work-meta">${e.sets} × ${e.reps} reps <button data-edit="${i}">${icon('time')} ${clock(e.rest)} rest</button></div>
+    <div class="work-meta">${e.sets} × ${e.reps} reps <button data-edit="${i}">${icon('time')} ${clock(e.rest)} rest</button>${!n&&OX.canChange(a,i)&&OX.alternatives(p.items[i].name).length?`<button data-edit="${i}">Swap</button>`:''}</div>
     ${formGuide(e.name)}
     ${prev.length?`<p class="hint last">Last time · ${prev.map(l=>result(l,e)).join(' / ')}</p>`:''}
-    ${canLog?`<form id="set-form" class="space">
-    <div class="fields"><label>Weight (lb)<input type="number" name="load" inputmode="decimal" min="0" max="9999" step="any" value="${last?.load??''}" placeholder="${e.gear==='band'?'Band':e.gear==='body'?'Bodyweight':'Optional'}"></label>
-    <label>Reps<input name="reps" type="number" inputmode="numeric" min="1" max="999" placeholder="${e.reps}" required></label>
-    <label>RIR<select name="rir"><option value="">—</option>${Array.from({length:11},(_,v)=>`<option ${last?.rir===v?'selected':''}>${v}</option>`).join('')}</select></label></div>
-    <div class="hint sm">Weight is optional · RIR = reps in reserve</div>
-    ${p.group==='rehab'&&i===0&&n===0?'<p class="hint sm">Review your rehab targets with your physical therapist first.</p>':''}
-    <button class="primary full space">${icon('ok')} Log set</button></form>
+    ${canLog?`${quickLog(a,e,n,last)}
     <div class="line sm"><button class="plain" data-action="skip">Skip exercise</button><button class="plain danger" data-action="pain">I feel pain</button></div>`:
     `<div class="space">${a.skip[i]?`<p class="hint">${a.skip[i]==='pain'?'Skipped due to pain. Seek advice before trying this exercise again.':'Skipped for this workout.'}</p><button data-action="resume" class="plain">Undo skip</button>`:''}
     <button class="primary full sm" ${next!==-1?`data-jump="${next}"`:'data-action="finish"'}>${next!==-1?'Next exercise':reached?'Finish workout':'Save partial workout'}</button></div>`}
-    <div class="space">${Array.from({length:e.sets},(_,j)=>{const l=logs[j];return `<div class="set ${canLog&&j===n?'active':''}"><strong>${l?'✓ ':''}${j+1}</strong><span>${l?showLoad(l.load,e):'—'}</span><span>${l?l.reps+' reps':'—'}</span><span>${l&&l.rir!=null?'RIR '+l.rir:'—'}</span></div>`}).join('')}</div>
+    ${exerciseNotes(a,i,e)}
+    <div class="space">${Array.from({length:e.sets},(_,j)=>{const l=logs[j];return `<div class="set ${canLog&&j===n?'active':''}"><strong>${l?'✓ ':''}${j+1}</strong><span>${l?showLoad(l.load,e):'—'}</span><span>${l?repLabel(l):'—'}</span><span>${l&&l.rir!=null?'RIR '+l.rir:'—'}</span></div>`}).join('')}</div>
     ${n?`<button class="plain" data-action="undo">Undo last set</button>`:''}</section>
     ${p.group==='rehab'?note:''}
     </div><div><div class="topline"><h2>In this workout</h2></div>${moveList(a.items,true)}</div></div>`;
@@ -321,20 +472,27 @@ function work(){
 function jump(i){const a=active();a.i=i;save();navigate('work')}
 function recordSet(f){
   const a=active(),data=Object.fromEntries(new FormData(f));
-  const set={reps:+data.reps,load:data.load===''?null:+data.load,rir:data.rir===''?null:+data.rir};
+  const reps=data.split?{left:+data.left,right:+data.right}:{reps:+data.reps};
+  if(!OX.validReps(reps)){
+    const field=data.split?f.elements.left:f.elements.reps;
+    field.setCustomValidity('Log at least one rep.');field.reportValidity();return;
+  }
+  const set={...reps,load:data.load===''?null:+data.load,rir:data.rir===''?null:+data.rir};
   if(!OX.record(a,set))return;
+  pendingInputs.get(a)?.delete(a.i);
   if(a.rest)unlockAudio();
   save();navigate('work');
+  if(!a.rest)showSetControls();
 }
 function finish(){
   const a=active(),n=count(a),isFull=complete(a),plan=list[a.id],skipped=Object.values(a.skip).filter(x=>x==='pain').length;
-  if(!n&&!skipped){
+  if(!OX.canArchive(a)){
     confirmBox('Leave workout?','You haven’t logged any sets in this workout.','Leave',()=>{delete s.drafts[a.id];save();navigate('home')});return;
   }
   show(isFull?'Workout complete':'Save partial workout',`<h3>${plan.title}</h3><p class="muted sm">${n} of ${sum(a.items)} sets logged${skipped===1?' · 1 exercise skipped due to pain':skipped?' · '+skipped+' exercises skipped due to pain':''}.</p>
   <p class="hint sm">${isFull?'Your workout will appear in Progress. The next workout in this block will be selected.':'This will appear as a partial workout in Progress. You can start this day again at any time.'}</p>
   <button class="primary full space" id="end-save">Save and open journal</button><button class="secondary full sm" data-action="close">Back to workout</button>`);
-  $('end-save').onclick=()=>{OX.archive(s,a.id,isFull);const ok=save();closeModal();navigate('journal');if(ok)tell('Workout saved in Progress')};
+  $('end-save').onclick=()=>{OX.archive(s,a.id,isFull);currentZone=-1;const ok=save();closeModal();navigate('journal');if(ok)tell('Workout saved in Progress')};
 }
 function skip(reason){
   const a=active();
@@ -409,14 +567,26 @@ function addTime(seconds){
   $('ready').textContent='End rest';
   clearInterval(timerId);timerId=setInterval(tick,250);tick();
 }
+// Keep the next log button clear of the bottom navigation on small screens.
+function showSetControls(){
+  const form=$('set-form');
+  if(form&&form.getBoundingClientRect().bottom>window.innerHeight-105){
+    form.scrollIntoView({block:'center'});
+  }
+}
 function stopTimer(){
   const a=active(),last=a.logs[a.i].at(-1);
   last.restSec=Math.max(0,Math.round((Date.now()-a.rest.started)/1000));a.rest=null;
-  closeModal();save();navigate('work');
+  closeModal();save();navigate('work');showSetControls();
 }
 function undo(){
   const a=active();
-  a.logs[a.i].pop();a.rest=null;delete a.skip[a.i];closeModal();save();navigate('work');tell('Set removed');
+  const removed=a.logs[a.i].pop();
+  if(removed){
+    if(!pendingInputs.has(a))pendingInputs.set(a,new Map());
+    pendingInputs.get(a).set(a.i,{...removed,split:OX.splitReps(removed)});
+  }
+  a.rest=null;delete a.skip[a.i];closeModal();save();navigate('work');showSetControls();tell('Set removed');
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 window.addEventListener('pageshow',tick);
@@ -426,6 +596,7 @@ function historyEntry(a){
   const line=e=>`<small>${e}</small>`;
   return `<details><summary class="summary"><span class="desc"><strong>${list[a.id].title}</strong>${line(`${dateLabel(a.end)} · ${count(a)}/${sum(a.items)} sets · ${complete(a)?'Complete':'Partial'}`)}</span></summary>
   <div class="detail">${a.items.map((e,i)=>`<div class="history-line"><button class="history-guide" data-watch="${esc(e.name)}">${icon('play')}<b>${esc(e.name)}</b></button>
+    ${a.notes?.[i]?`<p class="hint lognote">${esc(a.notes[i])}</p>`:''}
     ${a.logs[i].map((l,j)=>line(`${j+1}. ${result(l,e)}${l.restSec!=null?' · '+clock(l.restSec)+' rest':''}`)).join('')}
     ${a.skip[i]?line(a.skip[i]==='pain'?'Skipped due to pain':'Skipped'):a.logs[i].length?'':line('No sets')}</div>`).join('')}</div></details>`;
 }
@@ -470,22 +641,24 @@ function saveJournal(f){
   dirty=false;const ok=save();navigate('home');if(ok)tell('Journal updated');
 }
 function settings(){
-  show('Olympus X',`<div class="kicker">v0.3.0 · Form Guide</div>${pledge}
+  show('Olympus X',`<div class="kicker">v0.4.0 · Training Experience</div>${pledge}
     <label class="line side-info">${icon('sound')} Rest timer alert<input type="checkbox" id="sound" ${s.sound?'checked':''}></label>
     <p class="hint sm">Sound and vibration depend on your browser. The timer catches up when you reopen the app.</p>
+    <button class="plain" data-action="equipment">${icon('db')} My equipment</button>
     <button data-action="month" class="plain">${icon('date')} Cycle start · ${monthLabel(s.month)}</button>
     <div class="side-info"><h3>My data</h3><p class="hint sm">Data stays in this browser. Export a backup before changing devices or web addresses. It includes your journal and measurements.</p>
     <button class="secondary full space" data-action="export">${icon('save')} Export JSON backup</button>
-    <button class="secondary full sm" data-action="import">Import v0.2 or v0.3 backup</button>
+    <button class="secondary full sm" data-action="import">Import v0.2–v0.4 backup</button>
     ${s.legacy?'<p class="hint sm">Records from v0.1.0 were imported.</p>':''}
     </div><div class="side-info"><h3>Release notes</h3>
+    <p class="hint sm"><b>0.4.0</b> · Muscle map, program switcher, left and right reps, quick controls, exercise notes and equipment swaps.</p>
     <p class="hint sm"><b>0.3.0</b> · English interface and animated form guides with two views, playback controls and technique tips.</p>
     <p class="hint sm"><b>0.2.0</b> · Rehab, Strength and Hypertrophy. Editable targets, timers, partial workouts, history and manual backups.</p>
     <p class="hint sm"><b>0.1.0</b> · Calibration, set logging, measurements and journal.</p></div>
     <button class="plain danger space" data-action="erase">Erase local data</button>`);
 }
 function download(){
-  const data=JSON.stringify({app:'olympus-x',version:'0.3.0',saved:new Date().toISOString(),data:s},null,2);
+  const data=JSON.stringify({app:'olympus-x',version:'0.4.0',saved:new Date().toISOString(),data:s},null,2);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.download='Olympus-X-'+nowDay()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
@@ -501,12 +674,23 @@ function parseBackup(raw){
   const maybe=(n,cond)=>n==null||cond;
   check(pack.app==='olympus-x'&&d?.schema===2&&validId(d.selected)&&/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(d.month));
   const r=OX.fresh();r.selected=d.selected;r.month=String(d.month);r.sound=!!d.sound;
-  function preset(x){
+  if(d.equipment!=null){
+    check(Array.isArray(d.equipment)&&d.equipment.every(k=>typeof k==='string'&&Object.hasOwn(OX.kit,k)));
+    r.equipment=[...new Set(d.equipment)];
+  }
+  function preset(x,base){
     check(int(x.sets,1,20)&&int(x.rest,0,900)&&/^[1-9]\d{0,2}(?:–[1-9]\d{0,2})?$/.test(x.reps));
-    return {sets:x.sets,reps:String(x.reps),rest:x.rest};
+    const data={sets:x.sets,reps:String(x.reps),rest:x.rest};
+    if(x.variant!=null){
+      check(OX.alternatives(base.name).includes(x.variant));
+      data.variant=x.variant;
+    }
+    return data;
   }
   for(const [id,p] of Object.entries(list)){
-    p.items.forEach((_,i)=>{let k=id+'_'+i;if(d.custom[k])r.custom[k]=preset(d.custom[k])});
+    p.items.forEach((base,i)=>{let k=id+'_'+i;if(d.custom[k])r.custom[k]=preset(d.custom[k],base)});
+    const day=OX.items(id,r.custom);
+    check(new Set(day.map(e=>e.name)).size===day.length);
     if(d.drafts[id]){check(d.drafts[id].id===id);r.drafts[id]=session(d.drafts[id],true)}
   }
   for(const [group,p] of Object.entries(plans)) r.completed[group]=[...new Set((d.completed[group]||[]).filter(k=>p.ids.includes(k)))];
@@ -516,13 +700,23 @@ function parseBackup(raw){
     check(int(x.i,0,a.items.length-1)&&a.items.length===x.items.length&&a.items.length===x.logs.length);
     a.i=x.i;
     a.items.forEach((e,i)=>{
-      Object.assign(e,preset(x.items[i]));check(x.logs[i].length<=e.sets);
+      const saved=x.items[i],config=preset(saved,e);
+      if(saved.name!=null&&saved.name!==e.name){
+        check(OX.alternatives(e.name).includes(saved.name));
+        config.variant=saved.name;
+      }
+      Object.assign(e,OX.resolve(e,config));
+      check(x.logs[i].length<=e.sets);
+      const note=x.notes?.[i];
+      if(note!=null){check(typeof note==='string'&&note.length<=1500);a.notes[i]=note}
       a.logs[i]=x.logs[i].map(l=>{
-        check(maybe(l.load,num(l.load,0,9999))&&int(l.reps,1,999)&&maybe(l.rir,int(l.rir,0,10))&&time(l.ts)&&maybe(l.restSec,int(l.restSec,0,1e10)));
-        return {load:l.load,reps:l.reps,rir:l.rir,ts:l.ts,restSec:l.restSec};
+        check(maybe(l.load,num(l.load,0,9999))&&OX.validReps(l)&&maybe(l.rir,int(l.rir,0,10))&&time(l.ts)&&maybe(l.restSec,int(l.restSec,0,1e10)));
+        const reps=OX.splitReps(l)?{left:l.left,right:l.right}:{reps:l.reps};
+        return {load:l.load,...reps,rir:l.rir,ts:l.ts,restSec:l.restSec};
       });
       if(['skip','pain'].includes(x.skip[i]))a.skip[i]=x.skip[i];
     });
+    check(new Set(a.items.map(e=>e.name)).size===a.items.length);
     if(!draft){check(time(x.end));a.end=x.end}
     else if(x.rest){
       const {until,started,seconds,notified}=x.rest;
@@ -547,12 +741,12 @@ $('restore').onchange=async e=>{
     const restored=parseBackup(await file.text());
     confirmBox('Import backup',`This replaces data in this browser with ${restored.sessions.length} saved workouts, ${Object.keys(restored.drafts).length} in progress, ${restored.journal.length} journal entries and ${restored.checkins.length} check-ins. Export your current data first.`,'Import',()=>{
       const old=s;s=restored;if(!save()){s=old;return}
-      dirty=false;navigate('home');tell('Backup imported');
+      dirty=false;currentZone=-1;lastDay.clear();navigate('home');tell('Backup imported');
     });
-  }catch{show('Incompatible file','<p>Choose an Olympus X v0.2 or v0.3 JSON backup. Your records are unchanged.</p>')}
+  }catch{show('Incompatible file','<p>Choose an Olympus X v0.2–v0.4 JSON backup. Your records are unchanged.</p>')}
 };
 const actions={
-  settings,start,skip:()=>skip('skip'),pain,finish,month:monthDialog,close:closeModal,
+  equipment:equipmentDialog,settings,start,skip:()=>skip('skip'),pain,finish,month:monthDialog,close:closeModal,
   ready:stopTimer,undo:()=>confirmBox('Undo set','This removes the last set of this exercise.','Undo',undo),
   'undo-rest':undo,resume:()=>{const a=active();delete a.skip[a.i];save();navigate('work')},
   export:download,import:()=>$('restore').click(),
@@ -561,19 +755,26 @@ const actions={
   })
 };
 document.addEventListener('click',e=>{
+  const part=e.target.closest('[data-muscle]');if(part){toggleZone(+part.dataset.muscle);return}
   const b=e.target.closest('button');if(!b||b.disabled)return;
   const ds=b.dataset;
   if(ds.go)navigate(ds.go);
   else if(ds.action)actions[ds.action]();
+  else if(ds.zone!=null)toggleZone(+ds.zone);
+  else if(ds.program)chooseProgram(ds.program);
   else if(ds.plan)selectDay(ds.plan);
+  else if(ds.begin!=null)start(+ds.begin);
   else if(ds.continue){s.selected=ds.continue;start()}
   else if(ds.watch)guideDialog(ds.watch);
   else if(ds.edit!=null)edit(+ds.edit);
   else if(ds.jump!=null)jump(+ds.jump);
+  else if(ds.adjust)adjustSet(b);
   else if(ds.extra)addTime(+ds.extra);
 });
 document.addEventListener('input',e=>{
   const el=e.target;
+  if(el.form?.id==='set-form')changeSet(el);
+  if(el.id==='exercise-note')updateNote(el.value);
   if(el.id==='sound'){s.sound=el.checked;save()}
   if(el.form?.id==='entry-form')dirty=true;
   if(el.type==='range'&&el.form?.id==='entry-form')el.parentElement.querySelector('output').value=el.value+' / 10';
