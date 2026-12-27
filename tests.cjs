@@ -115,9 +115,9 @@ for(const [,filename] of page.matchAll(/(?:href|src)="([^"]+)"/g)){
   assert(worker.includes("'./"+filename+"'"),filename+' offline');
   assert(fs.existsSync(path.join(root,filename.split('?')[0])));
 }
-assert.match(worker,/v0\.4\.0/);
+assert.match(worker,/v0\.4\.1/);
 assert.match(source,/olympusX\.v2/);
-for(const version of ['0.2.0','0.3.0','0.4.0']){
+for(const version of ['0.2.0','0.3.0','0.4.0','0.4.1']){
   const restored=parse(JSON.stringify({app:'olympus-x',version,data:s}));
   assert.equal(restored.sessions.length,s.sessions.length);
 }

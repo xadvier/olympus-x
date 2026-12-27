@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Recovery · Olympus X</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="recovery.css?v=041">
+<script defer src="recovery.js?v=041"></script>
+<script defer src="checkin.js?v=041"></script>
+</head>
+<body>
+<header><div><a href="./index.html" aria-label="Olympus X home"><span>Ω</span> OLYMPUS <b>X</b></a><a href="#setup">Shortcut setup ↘</a></div></header>
+<main>
+<div class="intro"><div><small>DAILY CHECK-IN</small><h1>Recovery</h1></div><label>Report date<input type="date" id="date" required></label></div>
+<div class="cols">
+<div>
+<section class="hero">
+<div class="line"><h2>Apple Health</h2><svg viewBox="0 0 95 30" aria-hidden="true"><path d="M1 17H28L33 12L38 17H45L51 2L57 28L63 12L67 17H94"/></svg></div>
+<p>Run Olympus Recovery after dinner. Paste the report here, or enter your numbers below.</p>
+<button id="paste" class="primary">Paste from Shortcut</button>
+<details id="manual"><summary>Paste text manually</summary>
+<textarea id="raw" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Shortcut report" placeholder="OX1 …"></textarea>
+<button id="preview">Preview readings</button></details>
+<p role="status" id="status"></p>
+</section>
+<section>
+<div class="line"><h2>Readings</h2><span id="state"></span></div>
+<form id="entry" autocomplete="off">
+<div id="fields"></div>
+<p id="check">Check units and compare totals with Health. Multiple sources can inflate steps or calories. Leave unknown values blank.</p>
+<button class="primary" id="save">Save on this device</button>
+<button id="share" type="button">Prepare for ChatGPT</button>
+</form>
+<p role="status" id="feedback"></p>
+</section>
+</div>
+<div>
+<section>
+<small>7 DAYS ENDING <span id="until"></span></small>
+<h2 class="trend">Weekly trends</h2>
+<div id="averages"></div><p>Each average uses only saved days with a reading for that metric. Dots show individual days, oldest first.</p>
+</section>
+<section><div class="line"><h2>Recent check-ins</h2><button class="link" id="today">Today</button></div>
+<div id="recent"></div>
+<button id="remove" hidden>Delete selected day</button>
+</section>
+<section id="setup"><h2>Shortcut setup</h2>
+<ol><li>Add <strong>Olympus Recovery</strong> in Shortcuts. If you imported it on Mac, enable Shortcuts iCloud sync on both devices under the same Apple Account.</li>
+<li>Run it on your unlocked iPhone. Review the read permissions and allow the health categories you want. Check for lb, ms, kcal and minutes in the actions.</li>
+<li>Once copied, return here and tap <strong>Paste from Shortcut</strong>. Confirm the date and units. Sleep uses 6 p.m. yesterday to noon today. Activity is today so far. Exercise minutes are not workout duration.</li>
+<li>Save here for trends, or review a summary and copy it into ChatGPT. Replace the clipboard contents afterward if you wish.</li></ol>
+<details><summary>Fix a missing reading</summary><p>In the iPhone Shortcut editor check the Type of each Find Health Samples action. Reselect any blank type. Use today for resting heart rate, heart rate variability, steps, active energy, exercise minutes, weight and body fat percentage. Group steps, energy and exercise by day. Use the last two days for Sleep. Set the first date format to custom yyyy-MM-dd HH:mm and the two sleep dates to yyyy-MM-dd'T'HH:mm:ssXXX.</p>
+<p>For an optional reminder, use the Shortcuts app’s Time of Day automation at 7:30 p.m. with Run Shortcut → Olympus Recovery. Choose Run After Confirmation so you can unlock your phone first.</p></details>
+<details><summary>Privacy and storage</summary><p>This page processes pasted text locally. Only saved daily values persist here, unencrypted in this browser’s site storage. They are separate from workout backups. Other code on the same site or someone with access to this browser could read them. Use the same app or browser each day. Clearing site data also clears your records.</p>
+<button id="clear">Erase recovery history</button></details>
+</section>
+</div></div>
+<footer>SEMPER MELIOR &nbsp; · &nbsp; OLYMPUS X &nbsp; 0.4.1</footer>
+</main>
+<dialog id="review"><h2>Review before sharing</h2>
+<p>Edit or remove anything you want to keep private. Copying places the text on your clipboard. Paste it in ChatGPT yourself.</p>
+<textarea id="summary" rows="12" spellcheck="false" aria-label="Editable summary"></textarea>
+<button class="primary" id="copy">Copy summary</button><p role="status" id="copied"></p>
+<button id="close">Done</button></dialog>
+</body></html>

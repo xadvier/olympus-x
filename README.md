@@ -1,10 +1,25 @@
-# Project Olympus X · v0.4.0
+# Project Olympus X · v0.4.1
 
 **Semper Melior**
 
 Discipline forges you. Excellence sets you apart.
 
 [Open Olympus X](https://xadvier.github.io/olympus-x/)
+
+## Daily recovery
+
+Open **Recovery** from Home or Progress. Enter readings manually, or use the optional [Olympus Recovery Shortcut template](./Olympus-Recovery.shortcut). The template is unsigned. With the template downloaded on a Mac, run the following once in Terminal from its folder.
+
+```sh
+shortcuts sign --mode anyone --input Olympus-Recovery.shortcut --output "Olympus Recovery.shortcut"
+open "Olympus Recovery.shortcut"
+```
+
+Apple receives the empty workflow for signing. Add the signed file to Shortcuts and use iCloud sync, or AirDrop the signed file to your iPhone. Run on the iPhone after dinner. Grant only desired Health read permissions. Paste the report in Recovery and verify date, numbers and units before saving. Use the in-app setup notes to check the action types and date formats if iOS changes them.
+
+The Shortcut copies today's latest resting pulse, weight and body fat, HRV samples, grouped steps, active energy and exercise minutes, and two days of sleep intervals. The importer calculates a sample mean for HRV and merges overlapping asleep intervals between 6 p.m. yesterday and noon on the selected day in local time. Raw sleep and HRV samples are discarded. Missing values are left out. The exercise ring differs from individual workouts. See Progress for sets and loads.
+
+Review and edit a summary before copying it to ChatGPT. The app has no automatic upload. Save only on a trusted device. Daily readings are stored unencrypted on the same browser origin under olympusX.recovery.v1 and **excluded** from workout backups. Clearing site data, erasing all data, or erasing recovery history deletes them. Run `node recovery-tests.cjs` to test the importer.
 
 ## Training Experience
 

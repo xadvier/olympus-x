@@ -255,6 +255,7 @@ function home(){
   <h1>${plans[p.group].title} <em>${p.day}</em></h1>
   <div class="hero-stats"><span class="meta-icon">${icon('db')}${day.length} exercises</span><span class="meta-icon">${icon('layers')}${st}</span></div>
   <button data-action="start" class="primary">${icon('play')}${a?'Resume workout':'Start workout'}</button></section>
+  <a class="secondary full space" style="text-decoration:none" href="./recovery.html">${icon('progress')} Recovery · Apple Health ↗</a>
   <div class="grid home-grid"><div>
     <div class="topline day-switch"><h2>${p.group==='base'?'Week 0':'Training day'}</h2>${days.length>1?`<div class="tabs" aria-label="${plans[p.group].title} workouts">${days.map(id=>`<button class="${id===p.id?'on':''}" aria-pressed="${id===p.id}" data-plan="${id}">${list[id].day}</button>`).join('')}</div>`:`<button class="plain" data-go="plans">View workouts</button>`}</div>
     ${FocusMap.panel(day)}
@@ -604,6 +605,7 @@ function progress(){
   const n=s.sessions.length,series=s.sessions.reduce((v,a)=>v+count(a),0);
   const metrics=[['w','Weight','lb'],['waist','Waist','in'],['shoulders','Shoulders','in']];
   return heading('History','Progress')+`<div class="grid"><div class="stack">
+    <a class="secondary full" href="./recovery.html">Daily recovery ↗</a>
     <section class="panel measure-grid"><div><small>Completed workouts</small><span class="reading">${s.sessions.filter(complete).length}</span></div><div><small>Sets logged</small><span class="reading">${series}</span></div></section>
     ${Object.keys(s.drafts).length?`<h2>In progress</h2><div class="list">${Object.values(s.drafts).map(a=>`<button class="pick" data-continue="${a.id}"><span class="glyph">${icon('play')}</span><span class="desc"><strong>${list[a.id].title}</strong><small>${count(a)} / ${sum(a.items)} sets</small></span>${icon('right')}</button>`).join('')}</div>`:''}
     <h2>Saved workouts</h2>
@@ -641,16 +643,17 @@ function saveJournal(f){
   dirty=false;const ok=save();navigate('home');if(ok)tell('Journal updated');
 }
 function settings(){
-  show('Olympus X',`<div class="kicker">v0.4.0 · Training Experience</div>${pledge}
+  show('Olympus X',`<div class="kicker">v0.4.1 · Recovery</div>${pledge}
     <label class="line side-info">${icon('sound')} Rest timer alert<input type="checkbox" id="sound" ${s.sound?'checked':''}></label>
     <p class="hint sm">Sound and vibration depend on your browser. The timer catches up when you reopen the app.</p>
     <button class="plain" data-action="equipment">${icon('db')} My equipment</button>
     <button data-action="month" class="plain">${icon('date')} Cycle start · ${monthLabel(s.month)}</button>
-    <div class="side-info"><h3>My data</h3><p class="hint sm">Data stays in this browser. Export a backup before changing devices or web addresses. It includes your journal and measurements.</p>
+    <div class="side-info"><h3>My data</h3><p class="hint sm">Data stays in this browser. Export a backup before changing devices or web addresses. It includes your journal and measurements. Recovery readings are saved separately and excluded from this backup.</p>
     <button class="secondary full space" data-action="export">${icon('save')} Export JSON backup</button>
     <button class="secondary full sm" data-action="import">Import v0.2–v0.4 backup</button>
     ${s.legacy?'<p class="hint sm">Records from v0.1.0 were imported.</p>':''}
     </div><div class="side-info"><h3>Release notes</h3>
+    <p class="hint sm"><b>0.4.1</b> · Daily recovery dashboard, Shortcut import and optional summary.</p>
     <p class="hint sm"><b>0.4.0</b> · Muscle map, program switcher, left and right reps, quick controls, exercise notes and equipment swaps.</p>
     <p class="hint sm"><b>0.3.0</b> · English interface and animated form guides with two views, playback controls and technique tips.</p>
     <p class="hint sm"><b>0.2.0</b> · Rehab, Strength and Hypertrophy. Editable targets, timers, partial workouts, history and manual backups.</p>
@@ -658,7 +661,7 @@ function settings(){
     <button class="plain danger space" data-action="erase">Erase local data</button>`);
 }
 function download(){
-  const data=JSON.stringify({app:'olympus-x',version:'0.4.0',saved:new Date().toISOString(),data:s},null,2);
+  const data=JSON.stringify({app:'olympus-x',version:'0.4.1',saved:new Date().toISOString(),data:s},null,2);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.download='Olympus-X-'+nowDay()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
@@ -750,8 +753,8 @@ const actions={
   ready:stopTimer,undo:()=>confirmBox('Undo set','This removes the last set of this exercise.','Undo',undo),
   'undo-rest':undo,resume:()=>{const a=active();delete a.skip[a.i];save();navigate('work')},
   export:download,import:()=>$('restore').click(),
-  erase:()=>confirmBox('Erase Olympus X data','This permanently deletes your workouts, settings, measurements and journal in this browser, including previous calibration data.','Erase everything',()=>{
-    try{localStorage.removeItem('olympusState');localStorage.removeItem(KEY);location.reload()}catch{alertStorage('Unable to erase local data.')}
+  erase:()=>confirmBox('Erase Olympus X data','This permanently deletes your workouts, settings, measurements, recovery readings and journal in this browser, including previous calibration data.','Erase everything',()=>{
+    try{localStorage.removeItem('olympusX.recovery.v1');localStorage.removeItem('olympusState');localStorage.removeItem(KEY);location.reload()}catch{alertStorage('Unable to erase local data.')}
   })
 };
 document.addEventListener('click',e=>{
