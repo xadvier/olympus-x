@@ -1,10 +1,20 @@
-# Project Olympus X · v0.4.1
+# Project Olympus X · v0.4.2
 
 **Semper Melior**
 
 Discipline forges you. Excellence sets you apart.
 
 [Open Olympus X](https://xadvier.github.io/olympus-x/)
+
+## Daily tracking
+
+Open [Calisthenics](https://xadvier.github.io/olympus-x/#calisthenics) for four daily rounds. **Done** logs the planned push-ups and squats. Tap the time to enter different counts, including zero for one movement. **Skip** closes a round without adding reps. **Undo** reopens it. Use the arrows or the date to revisit a day. The schedule follows local device time. The pencil edits times and counts from today forward. Your actual logged counts stay the same.
+
+Tap the bell to enable **Daily alerts**. Alerts start off. The app checks while it is open and visible and can catch the latest pending round on return. Device alerts require permission and a supported browser with an active service worker. Selecting that mode sends a test. If unavailable, Olympus uses an in-app banner. Keep separate scheduled reminders for times when the app is closed. There is no background push service or two-way sync with Apple Reminders.
+
+Open [Food Log](https://xadvier.github.io/olympus-x/#food) to enter a food, portion, calories and optional macros. Enter the totals for the whole portion. Tap **+** beside a meal to add a food there, or tap a saved entry to edit or remove it. Reuse recent foods and set optional daily goals. A plus beside a macro flags an incomplete total. [Explore a sample day](https://xadvier.github.io/olympus-x/#food-demo) to try temporary edits with example values. **My log** returns to your real entries. Example meals and goals are excluded from your history and backups.
+
+On phones, the dumbbell button beside Settings opens **Workouts**.
 
 ## Daily recovery
 
@@ -61,7 +71,9 @@ Rehab Day 1 is the initial workout. January 2027 is an editable reference month.
 | Hypertrophy | Push, Pull, Legs | 26, 24, 24 |
 | Calibration | Upper | 12 |
 
-- **0.4.0** adds the muscle map, program switcher, exercise swaps, quick controls, per-side reps and exercise notes.
+- **0.4.2** adds Calisthenics, optional alerts and Food Log with a sample day.
+- **0.4.1** added daily recovery and an optional Apple Health Shortcut.
+- **0.4.0** added the muscle map, program switcher, exercise swaps, quick controls, per-side reps and exercise notes.
 - **0.3.0** added English navigation, exercise previews and interactive guides for every exercise across all four blocks. Face Pull and Cable Rope Face Pull use the same rope variation.
 - **0.2.0** added the ten JEFIT sessions in the original order with original sets and rep ranges. Olympus X supplies editable rest timer presets.
 - **0.1.0** introduced upper-body calibration, set logging, a rest timer, measurements and the journal.
@@ -70,11 +82,11 @@ Rehab Day 1 is the initial workout. January 2027 is an editable reference month.
 
 Data stays in the current browser on this site. There is no account or remote sync. This release keeps the v0.2 storage key and schema. The app can also migrate locally available v0.1 set logs, measurements and the journal, omitting example values. The old copy remains until you erase local data.
 
-Use **Settings → Export JSON backup** before switching devices, sites or browsers. The unencrypted file includes private journal entries and measurements. Keep it private. **Import v0.2–v0.4 backup** checks the file and asks before replacing data. Avoid logging in two tabs at once.
+Use **Settings → Export JSON backup** before switching devices, sites or browsers. The unencrypted file includes private journal entries, measurements, daily rounds, food entries and goals. Recovery readings and device alert preferences remain separate. An older backup with no daily section leaves current rounds and meals intact. Keep it private. **Import v0.2–v0.4 backup** checks the file and asks before replacing data. Avoid logging in two tabs at once.
 
 ## Development
 
-Serve this folder with a static web server. No build or external library is required. Run `node tests.cjs` to check sessions, timers, backups, animation coverage, muscle filters, swaps, notes, per-side reps and the offline asset list.
+Serve this folder with a static web server. No build or external library is required. Run `node tests.cjs` to check sessions, timers, backups, animation coverage, muscle filters, swaps, notes, per-side reps, daily logs, alerts, macro totals and the offline asset list.
 
 Publish the app files together at the same GitHub Pages path. The service worker caches the app shell, muscle map and local guide renderer after a successful online load. When changing versions, update the cache name and asset URLs in both `index.html` and `sw.js`. Verify the release in Settings. If an older version is still visible, close and reopen the app online without clearing website data.
 

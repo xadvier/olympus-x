@@ -16,17 +16,22 @@
 <script defer src="plans.js?v=040"></script>
 <script defer src="guides.js?v=040"></script>
 <script defer src="focus.js?v=040"></script>
-<script defer src="app.js?v=041"></script>
+<link rel="stylesheet" href="daily.css?v=042">
+<script defer src="daily.js?v=042"></script>
+<script defer src="diary.js?v=042"></script>
+<script defer src="app.js?v=042"></script>
 </head>
 <body>
 <header><div class="head wrap">
 <button class="brand" data-go="home" aria-label="Olympus X · Home"><svg aria-hidden="true" viewBox="0 0 48 42" fill="currentColor"><path d="M2 34h8C-1 19 8 2 24 2s25 17 14 32h8l-1 6H29v-6c14-10 9-27-5-27S5 24 19 34v6H3z"/><path d="m15 27 9-15 9 15-9-7z"/></svg>OLYMPUS <b>X</b></button>
 <nav id="nav" aria-label="Main navigation"></nav>
+<button class="round compact-plans" data-go="plans" aria-label="Workouts" title="Workouts"></button>
 <button class="settings" data-action="settings" aria-label="Olympus settings" title="Settings"></button>
 </div></header>
 <div id="warning" role="alert" hidden></div>
 <main class="wrap" id="main"><noscript>Enable JavaScript to use Olympus X.</noscript></main>
 <dialog id="modal" aria-labelledby="mod-title"></dialog>
+<aside id="daily-alert" aria-live="polite" hidden></aside>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="restore" accept="application/json,.json" hidden>
 </body></html>

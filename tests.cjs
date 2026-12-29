@@ -10,7 +10,7 @@ const cases = Object.values(list).filter(p=>p.group!=='base');
 assert.deepEqual(cases.map(p=>sum(p.items)),[28,30,30,30,22,22,21,26,24,24]);
 assert.equal(cases.flatMap(p=>p.items).length,69);
 const source=fs.readFileSync(path.join(root,'app.js'),'utf8');
-const parse=vm.runInNewContext('('+source.slice(source.indexOf('function parseBackup'),source.indexOf("$('restore').onchange"))+')',{OX:ox,plans,list,pending:ox.pending});
+const parse=vm.runInNewContext('('+source.slice(source.indexOf('function parseBackup'),source.indexOf("$('restore').onchange"))+')',{OX:ox,OXDaily:require('./daily.js'),plans,list,pending:ox.pending});
 const pack=data=>JSON.stringify({app:'olympus-x',data});
 let s=fresh(),total=0,rests=0;
 assert.equal(s.month,'2027-01');assert.equal(s.selected,'rehab-0');
@@ -115,9 +115,9 @@ for(const [,filename] of page.matchAll(/(?:href|src)="([^"]+)"/g)){
   assert(worker.includes("'./"+filename+"'"),filename+' offline');
   assert(fs.existsSync(path.join(root,filename.split('?')[0])));
 }
-assert.match(worker,/v0\.4\.1/);
+assert.match(worker,/v0\.4\.2/);
 assert.match(source,/olympusX\.v2/);
-for(const version of ['0.2.0','0.3.0','0.4.0','0.4.1']){
+for(const version of ['0.2.0','0.3.0','0.4.0','0.4.1','0.4.2']){
   const restored=parse(JSON.stringify({app:'olympus-x',version,data:s}));
   assert.equal(restored.sessions.length,s.sessions.length);
 }
@@ -212,3 +212,77 @@ assert.equal(legacy03.drafts[id].logs[0][0].reps,20);
 assert.equal(legacy03.drafts[id].rest.seconds,60);
 assert.match(page,/focus\.js\?v=040/);
 console.log('OK: 11 maps, all equipment choices, single and per-side logs, exercise notes, history, old and new backups');
+// v0.4.2 calendar, rounds, nutrition and backup isolation.
+const D=require('./daily.js');
+const daily=D.fresh(),key='2027-01-01',next='2027-01-02';
+const dailyTotals=d=>D.summary(D.day(d,key));
+assert.equal(D.dayOK('2027-02-29'),false);
+assert.equal(D.dayOK('2028-02-29'),true);
+assert.equal(D.due(D.day(daily,key),'08:59'),-1);
+assert.equal(D.due(D.day(daily,key),'09:00'),0);
+assert.equal(D.due(D.day(daily,key),'13:05'),2);
+assert.throws(()=>D.schedule({...daily.schedule,times:['08:30','12:10','12:10','16:00']}));
+assert.throws(()=>D.schedule({...daily.schedule,times:['08:30','12:10','12:24','25:00']}));
+for(let i=0;i<4;i++)D.mark(daily,key,i,'done');
+assert.deepEqual(dailyTotals(daily),{done:4,skip:0,push:100,squat:100});
+assert.equal(D.due(D.day(daily,key),'19:00'),-1);
+D.mark(daily,key,0,'skip');
+D.mark(daily,key,0,'skip');
+D.mark(daily,key,1,'done',0,15);
+D.mark(daily,key,2,'undo');
+assert.equal(D.due(D.day(daily,key),'19:00'),2);
+assert.deepEqual(dailyTotals(daily),{done:2,skip:1,push:25,squat:40});
+assert.throws(()=>D.mark(daily,key,0,'done',0,0));
+assert.throws(()=>D.mark(daily,key,1,'done',-1,5));
+daily.schedule.push=12;
+assert.equal(D.day(daily,key).plan.push,25);
+assert.equal(D.day(daily,next).plan.push,12);
+assert.equal(D.summary(D.day(daily,next)).done,0);
+const mock=D.example();
+assert.equal(D.totals(mock.items).kcal.sum,1300);
+assert.equal(D.totals(mock.items).protein.sum,112);
+mock.items.shift();
+assert.equal(D.example().items.length,4);
+assert.deepEqual(daily.foods,{});
+const meal=D.food({name:'Meal <one>',serving:'1 bowl',meal:0,kcal:350,protein:18.5,carbs:null,fat:0});
+daily.foods[key]=[meal];
+daily.goals.kcal=2050;
+const stats=D.totals([meal,{...meal,protein:0.1}]);
+assert.equal(stats.protein.sum,18.6);
+assert.equal(stats.fat.missing,0);
+assert.equal(stats.carbs.missing,2);
+assert.throws(()=>D.food({...meal,kcal:null}));
+assert.throws(()=>D.food({...meal,protein:-1}));
+assert.throws(()=>D.food({...meal,meal:4}));
+assert.throws(()=>D.food({...meal,name:'  '}));
+const restored042=parse(pack({...fresh(),daily}));
+assert.deepEqual(structuredClone(restored042.daily),daily);
+assert.equal(parse(pack(fresh())).daily,undefined);
+for(const mutate of [x=>x.days[key].rounds[0].status='foo',x=>x.schedule.times[0]='</html>',x=>x.foods[key][0].meal=9,x=>x.goals.kcal=-12,x=>x.foods['invalid']=[]]){
+  const bad=structuredClone(daily);mutate(bad);assert.throws(()=>parse(pack({...fresh(),daily:bad})));
+}
+console.log('OK: 4 rounds, Done / Skip / Undo, custom reps, date isolation, alert times, editable meals, sample isolation, macro totals and backup validation');
+// Simulate foreground schedule checks with a fake clock, no external notifications.
+let tickAlerts,hhmm='08:59';
+const mockStorage=new Map([['olympusX.roundAlerts','banner']]);
+const nodes={modal:{open:false},'daily-alert':{hidden:true,innerHTML:''}};
+const sampleApp={daily:D.fresh()};
+const context={
+  OXDaily:D,s:sampleApp,nowDay:()=>key,Date:class{toTimeString(){return hhmm+':00'}},
+  icon:()=>'',page:'home',document:{hidden:false,addEventListener(){}},window:{addEventListener(){}},
+  navigator:{},outOfDate:false,storageBlocked:false,$:x=>nodes[x],
+  localStorage:{getItem:k=>mockStorage.get(k),setItem:(k,v)=>mockStorage.set(k,v)},
+  setInterval:fn=>{tickAlerts=fn}
+};
+vm.runInNewContext(fs.readFileSync(path.join(root,'diary.js'),'utf8')+'\ndiary.init()',context);
+const banner=nodes['daily-alert'];
+assert.equal(banner.hidden,true);
+hhmm='09:00';tickAlerts();
+assert.equal(banner.hidden,false);assert.match(banner.innerHTML,/Round 1 is due/);
+banner.hidden=true;tickAlerts();assert.equal(banner.hidden,true);
+D.mark(sampleApp.daily,key,1,'skip');hhmm='11:00';tickAlerts();assert.equal(banner.hidden,true);
+context.document.hidden=true;hhmm='13:00';tickAlerts();assert.equal(banner.hidden,true);
+context.document.hidden=false;nodes.modal.open=true;tickAlerts();assert.equal(banner.hidden,true);
+nodes.modal.open=false;tickAlerts();assert.equal(banner.hidden,false);assert.match(banner.innerHTML,/Round 3 is due/);
+banner.hidden=true;D.mark(sampleApp.daily,key,3,'done');hhmm='15:00';tickAlerts();assert.equal(banner.hidden,true);
+console.log('OK: foreground alert timing, no duplicates, skips, visible return, active dialogs, completion');

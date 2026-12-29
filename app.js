@@ -9,6 +9,17 @@ const nowDay=()=>dayKey(Date.now());
 const dateLabel=d=>new Date(d).toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric'});
 const monthLabel=m=>new Date(m+'-01T12:00').toLocaleDateString('en-US',{month:'long',year:'numeric'});
 const glyphs={
+daily:'M3 12h4l3-9 4 18 3-9h4',
+left:'m15 5-7 7 7 7',plus:'M5 12h14M12 5v14',
+bell:'M5 9a7 7 0 0 1 14 0v5l2 4H3l2-4ZM10 21q2 2 4 0',
+pushup:'M20 8a1.7 1.7 0 1 0 .01 0M2 18h20M3 16l13-6-2 3 4 3m-3-5 3 1',
+squat:'M14 2a2 2 0 1 0 .01 0M21 9h-9l-5 5 9 1-2 6h4M7 14l-2 1 6 1-1 5h3',
+food:'M4 3v5a3 3 0 0 0 6 0V3M7 3v18M19 21V3q-5 4-5 10h5',
+target:'M12 2a10 10 0 1 0 .01 0M12 6a6 6 0 1 0 .01 0M12 10a2 2 0 1 0 .01 0',
+breakfast:'M2 16h20M5 20h14M7 16a5 5 0 0 1 10 0M12 3v5M4 7l2 2m12 0 2-2',
+lunch:'M12 7a5 5 0 1 0 .01 0M12 2v2M12 20v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M19 5l-1 1',
+dinner:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11ZM17 3v6m-3-3h6',
+snack:'M12 8Q1 4 5 16q3 7 7 4 4 3 7-4 4-12-7-8ZM12 8q-1-5-4-5m5 2q2-4 6-3-1 4-6 3Z',
 pause:'M8 5v14M16 5v14',view:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
 home:'M3 10 12 3 21 10V20a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1z',
 db:'m6.5 14.5 8-8m-5 11 8-8M3 12l9 9m0-18 9 9M5 10l9 9M10 5l9 9M1.5 15.5l7 7m7-21 7 7M5 19l-1 1M19 5l1-1',
@@ -34,7 +45,7 @@ save:'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',
 sound:'M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14'
 };
 const icon=k=>`<svg viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`;
-const navs={home:['Home','home'],plans:['Workouts','db'],progress:['Progress','progress'],journal:['Journal','journal']};
+const navs={home:['Home','home'],plans:['Workouts','db'],daily:['Calisthenics','daily'],food:['Food Log','food'],progress:['Progress','progress'],journal:['Journal','journal']};
 const KEY='olympusX.v2';
 let s,page='home',toastId,timerId,audio,storageBlocked=false,rawBackup=null,activeDialog='',dirty=false;
 const titles={...Object.fromEntries(Object.entries(navs).map(([k,[title]])=>[k,title])),work:'Workout'};
@@ -82,13 +93,15 @@ function navigate(dest,keep=false){
   }
   if(page==='journal'&&dirty&&dest===page)return;
   if(dest==='work'&&!active())dest='home';
+  diary.updatePage(dest,keep);
   page=dest;
   document.title=`${titles[page]} · Olympus X`;
   $('nav').innerHTML=Object.entries(navs).map(([key,[title,symbol]])=>{
     const current=key===(page==='work'?'home':page);
     return `<button data-go="${key}" class="nav-item${current?' active':''}" ${current?'aria-current="page"':''}>${icon(symbol)}<span>${title}</span></button>`
   }).join('');
-  $('main').innerHTML=({home,plans:library,progress,journal,work})[page]();
+  document.querySelector('.compact-plans').classList.toggle('gold',page==='plans');
+  $('main').innerHTML=({home,plans:library,daily:diary.calisthenics,food:diary.nutrition,progress,journal,work})[page]();
   if(page==='home')filterZone(currentZone);
   if(!keep)window.scrollTo(0,0);
   posters($('main'));
@@ -643,16 +656,17 @@ function saveJournal(f){
   dirty=false;const ok=save();navigate('home');if(ok)tell('Journal updated');
 }
 function settings(){
-  show('Olympus X',`<div class="kicker">v0.4.1 · Recovery</div>${pledge}
+  show('Olympus X',`<div class="kicker">v0.4.2 · Calisthenics & Food Log</div>${pledge}
     <label class="line side-info">${icon('sound')} Rest timer alert<input type="checkbox" id="sound" ${s.sound?'checked':''}></label>
     <p class="hint sm">Sound and vibration depend on your browser. The timer catches up when you reopen the app.</p>
     <button class="plain" data-action="equipment">${icon('db')} My equipment</button>
     <button data-action="month" class="plain">${icon('date')} Cycle start · ${monthLabel(s.month)}</button>
-    <div class="side-info"><h3>My data</h3><p class="hint sm">Data stays in this browser. Export a backup before changing devices or web addresses. It includes your journal and measurements. Recovery readings are saved separately and excluded from this backup.</p>
+    <div class="side-info"><h3>My data</h3><p class="hint sm">Data stays in this browser. Export a backup before changing devices or web addresses. It includes your journal, measurements, calisthenics and food log. Recovery readings are saved separately and excluded from this backup.</p>
     <button class="secondary full space" data-action="export">${icon('save')} Export JSON backup</button>
     <button class="secondary full sm" data-action="import">Import v0.2–v0.4 backup</button>
     ${s.legacy?'<p class="hint sm">Records from v0.1.0 were imported.</p>':''}
     </div><div class="side-info"><h3>Release notes</h3>
+    <p class="hint sm"><b>0.4.2</b> · Calisthenics rounds, optional open-app alerts and Food Log with an editable sample day.</p>
     <p class="hint sm"><b>0.4.1</b> · Daily recovery dashboard, Shortcut import and optional summary.</p>
     <p class="hint sm"><b>0.4.0</b> · Muscle map, program switcher, left and right reps, quick controls, exercise notes and equipment swaps.</p>
     <p class="hint sm"><b>0.3.0</b> · English interface and animated form guides with two views, playback controls and technique tips.</p>
@@ -661,7 +675,7 @@ function settings(){
     <button class="plain danger space" data-action="erase">Erase local data</button>`);
 }
 function download(){
-  const data=JSON.stringify({app:'olympus-x',version:'0.4.1',saved:new Date().toISOString(),data:s},null,2);
+  const data=JSON.stringify({app:'olympus-x',version:'0.4.2',saved:new Date().toISOString(),data:s},null,2);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.download='Olympus-X-'+nowDay()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
@@ -677,6 +691,7 @@ function parseBackup(raw){
   const maybe=(n,cond)=>n==null||cond;
   check(pack.app==='olympus-x'&&d?.schema===2&&validId(d.selected)&&/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(d.month));
   const r=OX.fresh();r.selected=d.selected;r.month=String(d.month);r.sound=!!d.sound;
+  if(d.daily!=null)r.daily=OXDaily.restore(d.daily);
   if(d.equipment!=null){
     check(Array.isArray(d.equipment)&&d.equipment.every(k=>typeof k==='string'&&Object.hasOwn(OX.kit,k)));
     r.equipment=[...new Set(d.equipment)];
@@ -742,7 +757,9 @@ $('restore').onchange=async e=>{
   try{
     if(file.size>20000000)throw Error();
     const restored=parseBackup(await file.text());
-    confirmBox('Import backup',`This replaces data in this browser with ${restored.sessions.length} saved workouts, ${Object.keys(restored.drafts).length} in progress, ${restored.journal.length} journal entries and ${restored.checkins.length} check-ins. Export your current data first.`,'Import',()=>{
+    const dailyInfo=restored.daily?'This also replaces your calisthenics and food log.':'This older backup keeps your current calisthenics and food log.';
+    if(!restored.daily&&s.daily)restored.daily=s.daily;
+    confirmBox('Import backup',`This replaces data in this browser with ${restored.sessions.length} saved workouts, ${Object.keys(restored.drafts).length} in progress, ${restored.journal.length} journal entries and ${restored.checkins.length} check-ins. ${dailyInfo} Export your current data first.`,'Import',()=>{
       const old=s;s=restored;if(!save()){s=old;return}
       dirty=false;currentZone=-1;lastDay.clear();navigate('home');tell('Backup imported');
     });
@@ -753,8 +770,8 @@ const actions={
   ready:stopTimer,undo:()=>confirmBox('Undo set','This removes the last set of this exercise.','Undo',undo),
   'undo-rest':undo,resume:()=>{const a=active();delete a.skip[a.i];save();navigate('work')},
   export:download,import:()=>$('restore').click(),
-  erase:()=>confirmBox('Erase Olympus X data','This permanently deletes your workouts, settings, measurements, recovery readings and journal in this browser, including previous calibration data.','Erase everything',()=>{
-    try{localStorage.removeItem('olympusX.recovery.v1');localStorage.removeItem('olympusState');localStorage.removeItem(KEY);location.reload()}catch{alertStorage('Unable to erase local data.')}
+  erase:()=>confirmBox('Erase Olympus X data','This permanently deletes your workouts, settings, measurements, calisthenics, food log, recovery readings and journal in this browser, including previous calibration data.','Erase everything',()=>{
+    try{localStorage.removeItem('olympusX.roundAlerts');localStorage.removeItem('olympusX.roundSeen');localStorage.removeItem('olympusX.recovery.v1');localStorage.removeItem('olympusState');localStorage.removeItem(KEY);location.reload()}catch{alertStorage('Unable to erase local data.')}
   })
 };
 document.addEventListener('click',e=>{
@@ -795,7 +812,9 @@ document.addEventListener('submit',e=>{
 });
 $('nav').setAttribute('aria-label','Main navigation');
 document.querySelector('.settings').innerHTML=icon('settings');
-navigate(active()?.rest?'work':'home');
+document.querySelector('.compact-plans').innerHTML=icon('db');
+navigate(active()?.rest?'work':diary.initial());
+diary.init();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('.github.io')){
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>alertStorage('Olympus X requires an internet connection for now.'));
 }
