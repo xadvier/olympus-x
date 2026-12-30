@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS device (
   test_state TEXT,
   last_test INTEGER NOT NULL DEFAULT 0,
   last_error INTEGER,
+  last_reason TEXT,
   tick INTEGER NOT NULL DEFAULT 0
 );
 INSERT OR IGNORE INTO device(id) VALUES (1);

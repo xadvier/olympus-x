@@ -656,7 +656,7 @@ function saveJournal(f){
   dirty=false;const ok=save();navigate('home');if(ok)tell('Journal updated');
 }
 function settings(){
-  show('Olympus X',`<div class="kicker">v0.4.3 · Smart notifications</div>${pledge}
+  show('Olympus X',`<div class="kicker">v0.4.4 · Smart notifications</div>${pledge}
     <button class="secondary full space" data-daily="alerts">${icon('bell')} Smart notifications</button>
     <label class="line side-info">${icon('sound')} Rest timer alert<input type="checkbox" id="sound" ${s.sound?'checked':''}></label>
     <p class="hint sm">Sound and vibration depend on your browser. The timer catches up when you reopen the app.</p>
@@ -667,6 +667,7 @@ function settings(){
     <button class="secondary full sm" data-action="import">Import v0.2–v0.4 backup</button>
     ${s.legacy?'<p class="hint sm">Records from v0.1.0 were imported.</p>':''}
     </div><div class="side-info"><h3>Release notes</h3>
+    <p class="hint sm"><b>0.4.4</b> · Improved iPhone notification delivery. Check connection now distinguishes a rejected alert from a permission issue.</p>
     <p class="hint sm"><b>0.4.3</b> · Scheduled Lock Screen alerts, a private pairing code and a test notification.</p>
     <p class="hint sm"><b>0.4.2</b> · Calisthenics rounds, optional open-app alerts and Food Log with an editable sample day.</p>
     <p class="hint sm"><b>0.4.1</b> · Daily recovery dashboard, Shortcut import and optional summary.</p>
@@ -677,7 +678,7 @@ function settings(){
     <button class="plain danger space" data-action="erase">Erase local data</button>`);
 }
 function download(){
-  const data=JSON.stringify({app:'olympus-x',version:'0.4.3',saved:new Date().toISOString(),data:s},null,2);
+  const data=JSON.stringify({app:'olympus-x',version:'0.4.4',saved:new Date().toISOString(),data:s},null,2);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.download='Olympus-X-'+nowDay()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }

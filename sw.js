@@ -1,6 +1,6 @@
 // Cache the app shell on GitHub Pages only. Never cache other apps on the same domain.
-const PREFIX='olympus-x-', CACHE=PREFIX+'v0.4.3';
-const paths=['./recovery.html','./checkin.js?v=041','./recovery.js?v=041','./recovery.css?v=041','./','./index.html','./styles.css?v=040','./plans.js?v=040','./guides.js?v=040','./focus.js?v=040','./daily.css?v=043','./daily.js?v=042','./diary.js?v=043','./notifications.js?v=043','./app.js?v=043','./olympus.webp','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const PREFIX='olympus-x-', CACHE=PREFIX+'v0.4.4';
+const paths=['./recovery.html','./checkin.js?v=041','./recovery.js?v=041','./recovery.css?v=041','./','./index.html','./styles.css?v=040','./plans.js?v=040','./guides.js?v=040','./focus.js?v=040','./daily.css?v=043','./daily.js?v=042','./diary.js?v=043','./notifications.js?v=044','./app.js?v=044','./olympus.webp','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 const urls=paths.map(path=>new URL(path,self.registration.scope).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);

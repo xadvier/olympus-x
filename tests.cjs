@@ -115,9 +115,9 @@ for(const [,filename] of page.matchAll(/(?:href|src)="([^"]+)"/g)){
   assert(worker.includes("'./"+filename+"'"),filename+' offline');
   assert(fs.existsSync(path.join(root,filename.split('?')[0])));
 }
-assert.match(worker,/v0\.4\.3/);
+assert.match(worker,/v0\.4\.4/);
 assert.match(source,/olympusX\.v2/);
-for(const version of ['0.2.0','0.3.0','0.4.0','0.4.1','0.4.2','0.4.3']){
+for(const version of ['0.2.0','0.3.0','0.4.0','0.4.1','0.4.2','0.4.3','0.4.4']){
   const restored=parse(JSON.stringify({app:'olympus-x',version,data:s}));
   assert.equal(restored.sessions.length,s.sessions.length);
 }
@@ -330,7 +330,8 @@ console.log('OK: foreground alert timing, no duplicates, skips, visible return, 
   // Use a simulated Home Screen installation. No actual phone or cloud calls.
   const storage=new Map(),calls=[],traces=[];
   const fakeForm={elements:{namedItem:()=>({value:'d'.repeat(24)})},querySelectorAll:()=>[]};
-  const status={classList:{toggle(){}},hidden:true};
+  const statusClasses={};
+  const status={classList:{toggle(k,v){statusClasses[k]=v}},hidden:true};
   const controls={modal:{open:true,querySelectorAll:()=>[]},'push-form':fakeForm,'push-status':status,'daily-alert':{hidden:false}};
   const subscription={toJSON:()=>({endpoint:'simulated'}),unsubscribe:async()=>traces.push('unsubscribed')};
   let sub=null;
@@ -361,6 +362,30 @@ console.log('OK: foreground alert timing, no duplicates, skips, visible return, 
   D.mark(env.s.daily,key,1,'done');
   await env.push.sync();assert.equal(calls[1][1].config.mute,6);
   assert.ok(!Object.hasOwn(calls[1][1],'code'));
+  // An HTTP failure is independent of the browser permission and does not break pairing.
+  const originalFetch=env.fetch;
+  const check={dataset:{push:'check'}};
+  controls['repair-push']={hidden:true};
+  fakeForm.querySelectorAll=()=>[check];
+  let signal={active:true,test:'failed',error:400,reason:'BadWebPushTopic'};
+  env.fetch=async()=>({ok:true,json:async()=>signal});
+  env.push.bind();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(statusClasses.danger,true);
+  assert.equal(statusClasses.good,false);
+  assert.match(status.textContent,/HTTP 400/);
+  assert.doesNotMatch(status.textContent,/permission/i);
+  assert.equal(controls['repair-push'].hidden,true);
+  signal={active:true,test:'expired',error:null};
+  check.onclick();await new Promise(resolve=>setImmediate(resolve));
+  assert.match(status.textContent,/timed out/);
+  assert.equal(statusClasses.danger,true);
+  signal={active:true,test:'accepted',error:null};
+  check.onclick();await new Promise(resolve=>setImmediate(resolve));
+  assert.match(status.textContent,/accepted the test/);
+  assert.equal(statusClasses.danger,false);
+  assert.equal(statusClasses.good,true);
+  env.fetch=originalFetch;
   await env.push.disable();
   assert.ok(!env.push.active());
   assert.equal(calls[2][0],'off');

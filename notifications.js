@@ -49,10 +49,20 @@ const OXPush=(()=>{
       return await res.json();
     }finally{clearTimeout(cancel)}
   }
+  const inFlight=r=>r.test==='queued'||r.test==='sending';
+  const failed=r=>!r.active||!inFlight(r)&&(r.test==='failed'||r.test==='expired'||r.error!=null);
+  const repairNeeded=r=>!r.active||r.reason==='VapidPkHashMismatch'||r.reason==='BadDeviceToken';
   function statusText(r){
     if(!r.active)return message(Error('expired'));
-    if(r.test==='queued'||r.test==='sending')return 'Test queued. Close Olympus and lock your phone. Allow 1–2 minutes for the test.';
-    if(r.test==='failed'||r.test==='expired'||r.error!=null)return 'An alert could not be delivered. Check your permissions and retry the test.';
+    if(inFlight(r))return 'Test queued. Close Olympus and lock your phone. Allow 1–2 minutes for the test.';
+    if(r.test==='expired')return 'The test timed out before it was sent. Try a new test.';
+    if(failed(r)){
+      if(repairNeeded(r))return message(Error('expired'));
+      const detail=r.error?' (HTTP '+r.error+(r.reason?' · '+r.reason:'')+')':'';
+      if(r.error===429||r.error>=500||r.error===0)return 'The push service is temporarily unavailable'+detail+'. Stay paired and try again in a few minutes.';
+      if(r.error>=400)return 'The push service rejected the alert'+detail+'. Your device is paired. Keep the pairing and retry the test.';
+      return 'The previous test failed. Your device is paired. Try a new test.';
+    }
     if(r.test==='accepted')return 'The push service accepted the test. Check your Lock Screen for delivery.';
     return 'Connected. Your schedule is up to date.';
   }
@@ -92,7 +102,7 @@ const OXPush=(()=>{
     const f=new FormData(form);
     return {enabled:names.map((_,i)=>f.has('enable'+i)),extra:names.slice(4).map((_,i)=>f.get('time'+(i+4)))};
   }
-  let busy=false;
+  let busy=false,checkId=0;
   function render(){
     if($('modal').open&&$('push-form'))diary.alerts();
     if(page==='daily')$('main').innerHTML=diary.calisthenics();
@@ -105,7 +115,7 @@ const OXPush=(()=>{
   async function operation(action){
     if(busy)return;
     const f=$('push-form'),st=state(),buttons=[...$('modal').querySelectorAll('button:not([data-action="close"])')].filter(el=>!el.disabled);
-    busy=true;
+    busy=true;checkId++;
     buttons.forEach(b=>b.disabled=true);
     try{
       if(action==='off'){
@@ -115,7 +125,8 @@ const OXPush=(()=>{
         const res=await send(action==='check'?'status':'test',st.device);
         const reg=await registration(),sub=await reg.pushManager.getSubscription();
         if(!res.active||!sub||Notification.permission!=='granted')throw Error('expired');
-        showFeedback(statusText(res));return;
+        if($('repair-push'))$('repair-push').hidden=!repairNeeded(res);
+        showFeedback(statusText(res),failed(res));return;
       }
       const prefs=prefsFrom(f),code=(f.elements.namedItem('pair')?.value||'').toLowerCase().replace(/[\s-]/g,'');
       if(!st.paired&&!/^[0-9a-f]{24}$/.test(code))throw Error('pair');
@@ -139,9 +150,11 @@ const OXPush=(()=>{
       storeState({device:st.device,paired:true,active:true,prefs,synced:JSON.stringify(cfg)});
       localStorage.setItem('olympusX.roundAlerts','off');
       $('daily-alert').hidden=true;
-      render();showFeedback(result.test==='queued'||!st.active?statusText(result):'Push schedule saved.');
+      render();
+      if($('repair-push'))$('repair-push').hidden=!repairNeeded(result);
+      showFeedback(inFlight(result)||!st.active||failed(result)?statusText(result):'Push schedule saved.',failed(result));
     }catch(err){
-      if($('repair-push'))$('repair-push').hidden=false;
+      if($('repair-push')&&['denied','expired'].includes(err.message))$('repair-push').hidden=false;
       showFeedback(message(err),true);
     }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
   }
@@ -176,14 +189,22 @@ const OXPush=(()=>{
     const f=$('push-form');
     f.onsubmit=e=>{e.preventDefault();operation('save')};
     f.querySelectorAll('[data-push]').forEach(button=>button.onclick=()=>operation(button.dataset.push));
-    if(active()&&!busy){
-      const st=state();
-      send('status',st.device).then(r=>{
-        if($('push-form')!==f||busy)return;
-        if(!r.active||r.error!=null||!canPush()||Notification.permission!=='granted')$('repair-push').hidden=false;
-        feedback(st.pending?'Device changes pending. Save settings to retry.':!canPush()||Notification.permission!=='granted'?'Notifications are blocked on this device.':statusText(r),!r.active||st.pending||r.error!=null);
-      }).catch(err=>{if($('push-form')===f&&!busy)feedback(message(err),true)});
-    }
+    refresh();
   }
+  function refresh(){
+    const f=$('push-form');
+    if(!f||!$('modal').open||!active()||busy)return;
+    const st=state(),id=++checkId;
+    const current=()=>$('push-form')===f&&$('modal').open&&checkId===id&&!busy;
+    send('status',st.device).then(r=>{
+      if(!current())return;
+      const blocked=!canPush()||Notification.permission!=='granted';
+      $('repair-push').hidden=!(repairNeeded(r)||blocked);
+      if(blocked)feedback(canPush()?message(Error('denied')):message(Error('unsupported')),true);
+      else if(st.pending)feedback('Device changes pending. Save settings to retry.',true);
+      else feedback(statusText(r),failed(r));
+    }).catch(err=>{if(current())feedback(message(err),true)});
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
   return {active,panel,bind,sync,disable,config,defaults};
 })();

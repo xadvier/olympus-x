@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { randomBytes, createHash, createECDH, hkdfSync, createDecipheriv, verify, createPublicKey } from 'node:crypto';
-import worker, {due, dispatch, endpoint, open} from './worker.mjs';
+import worker, {due, dispatch, endpoint, open, failureReason, webPush} from './worker.mjs';
 const sql=new DatabaseSync(':memory:');
 sql.exec(readFileSync(new URL('schema.sql',import.meta.url),'utf8'));
 const db={prepare(query){
@@ -48,6 +48,18 @@ for(let i=0;i<4;i++){
 const weekly=structuredClone(config);weekly.times[10]='16:00';
 assert.equal(due(weekly,{},at+7*3600,0).length,0);
 assert.equal(due(weekly,{},at+2*86400+7*3600,0)[0].i,10);
+// A test used to send "ox-11", which is not a valid Base64URL encoding.
+for(let slot=0;slot<12;slot++){
+  const request=await webPush(subscription,slot,env,at);
+  const headers=new Headers(request.options.headers);
+  assert.equal(headers.has('Topic'),false);
+  assert.equal(headers.get('TTL'),slot===11?'180':'600');
+  assert.equal(headers.get('Content-Encoding'),'aes128gcm');
+}
+assert.equal(await failureReason(Response.json({reason:'BadWebPushTopic'},{status:400})),'BadWebPushTopic');
+assert.equal(await failureReason(Response.json({reason:'sensitive value'},{status:400})),null);
+assert.equal(await failureReason(new Response('x'.repeat(2049))),null);
+assert.equal(await failureReason(new Response('not JSON')),null);
 const received=[];
 globalThis.fetch=async(url,options)=>{
   assert.equal(url,subscription.endpoint);
@@ -85,6 +97,22 @@ assert.equal((await call('sync',{subscription,config:{...config,mute:2}}))[0],20
 sql.prepare('UPDATE device SET touched=?').run(at);
 await dispatch(env,at+7200);
 assert.deepEqual(received,[11,0]);
+const deliver=globalThis.fetch;
+globalThis.fetch=async()=>Response.json({reason:'BadWebPushTopic',private:'do not store'},{status:400});
+sql.prepare("UPDATE device SET test_at=?, test_state='queued'").run(at+7400);
+await dispatch(env,at+7420);
+const failed=(await call('status'))[1];
+assert.equal(failed.test,'failed');assert.equal(failed.active,true);
+assert.equal(failed.error,400);assert.equal(failed.reason,'BadWebPushTopic');
+assert.equal(JSON.stringify(row()).includes('do not store'),false);
+const original=row().subscription;
+globalThis.fetch=deliver;
+sql.prepare("UPDATE device SET test_at=?, test_state='queued'").run(at+7580);
+await dispatch(env,at+7600);
+await dispatch(env,at+7660);
+assert.deepEqual(received,[11,0,11]);
+assert.equal(row().last_reason,null);assert.equal(row().last_error,null);
+assert.equal(row().test_state,'accepted');assert.equal(row().subscription,original);
 globalThis.fetch=async()=>new Response(null,{status:410});
 await dispatch(env,at+14400);
 assert.equal(row().subscription,null);

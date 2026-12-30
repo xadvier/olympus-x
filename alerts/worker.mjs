@@ -88,8 +88,29 @@ async function webPush(s,slot,env,seconds){
   return {url:url.href,options:{method:'POST',redirect:'error',headers:{
     Authorization:`vapid t=${payload}.${encode(sig)}, k=${pub}`,
     'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',
-    TTL:slot===11?'180':'600',Urgency:'high',Topic:'ox-'+slot
+    // Deduplication uses the DB claim and the service worker tag. Omit the optional Topic header.
+    TTL:slot===11?'180':'600',Urgency:'high'
   },body:join(salt,[0,0,16,0,65],local,cipher)}};
+}
+// Only return a recognized provider code. Never save the endpoint or raw error body.
+const providerReasons=new Set(['BadTtl','BadUrgency','BadWebPushRequest','BadWebPushTopic','VapidPkHashMismatch',
+  'IdleTimeout','BadAuthorizationHeader','BadJwtToken','BadVapidPublicKey','BadDeviceToken','Unregistered','TooManyRequests']);
+async function failureReason(res){
+  if(!res.body)return null;
+  const reader=res.body.getReader();
+  try{
+    const parts=[];let n=0;
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      n+=value.length;
+      if(n>2048)return null;
+      parts.push(value);
+    }
+    const reason=JSON.parse(new TextDecoder().decode(join(...parts)))?.reason;
+    return providerReasons.has(reason)?reason:null;
+  }catch{return null}
+  finally{try{await reader.cancel()}catch{}}
 }
 function due(config,history,seconds,touched){
   const fmt=new Intl.DateTimeFormat('en-US',{timeZone:config.zone,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short'});
@@ -132,18 +153,19 @@ async function dispatch(env,seconds){
       seconds-row.test_at>300?'expired':'sending',row.revision).first();
   if(!claimed)return;
   for(const {i} of batch){
-    let code=0;
+    let code=0,reason=null;
     try{
       const req=await webPush(sub,i,env,seconds);
       const res=await fetch(req.url,{...req.options,signal:AbortSignal.timeout(8000)});
       code=res.status;
-      await res.body?.cancel();
+      if(res.ok)await res.body?.cancel();
+      else reason=await failureReason(res);
     }catch{ /* Never log subscription URLs, headers, payloads or provider error bodies. */ }
     const expired=code===410||code===404,ok=code>=200&&code<300;
-    await db.prepare(`UPDATE device SET last_error=?,test_state=CASE WHEN ? THEN ? ELSE test_state END,
+    await db.prepare(`UPDATE device SET last_error=?,last_reason=?,test_state=CASE WHEN ? THEN ? ELSE test_state END,
       subscription=CASE WHEN ? THEN NULL ELSE subscription END WHERE id=1 AND revision=?`)
-      .bind(ok?null:code,i===11?1:0,ok?'accepted':'failed',expired?1:0,claimed.revision).run();
-    if(!ok)console.warn(JSON.stringify({event:'push_issue',status:code}));
+      .bind(ok?null:code,reason,i===11?1:0,ok?'accepted':'failed',expired?1:0,claimed.revision).run();
+    if(!ok)console.warn(JSON.stringify({event:'push_issue',status:code,reason}));
     if(expired)break;
   }
 }
@@ -164,7 +186,7 @@ async function api(req,env){
     if(!(await env.GUARD.limit({key:'health'})).success)return respond({},429);
     const r=await env.DB.prepare('SELECT tick FROM device WHERE id=1').first();
     const ready=Boolean(r&&env.WRAP&&env.VAPID);
-    return respond({service:'Olympus X',version:'0.4.3',ready,clock:!!r?.tick&&Math.abs(now()-r.tick)<2100},ready?200:503);
+    return respond({service:'Olympus X',version:'0.4.4',ready,clock:!!r?.tick&&Math.abs(now()-r.tick)<2100},ready?200:503);
   }
   if(req.method!=='POST'||req.headers.get('Origin')!==ORIGIN||
     !['/sync','/off','/test','/status'].includes(path))return respond({},404);
@@ -173,11 +195,11 @@ async function api(req,env){
   requireInput(typeof b?.device==='string'&&/^[\w-]{43}$/.test(b.device));
   const owner=await digest(b.device),db=env.DB,ts=now();
   const forbidden=()=>respond({error:'pair'},403);
-  const result=r=>r?respond({active:!!r.active,test:r.test_state,at:r.test_at,error:r.last_error}):forbidden();
-  const fields='subscription IS NOT NULL AS active, test_state, test_at, last_error';
+  const result=r=>r?respond({active:!!r.active,test:r.test_state,at:r.test_at,error:r.last_error,reason:r.last_reason}):forbidden();
+  const fields='subscription IS NOT NULL AS active, test_state, test_at, last_error, last_reason';
   if(path==='/off'){
     const r=await db.prepare(`UPDATE device SET subscription=NULL,config=NULL,history='{}',revision=revision+1,
-      test_at=NULL,test_state=NULL,last_error=NULL WHERE id=1 AND owner=? RETURNING id`).bind(owner).first();
+      test_at=NULL,test_state=NULL,last_error=NULL,last_reason=NULL WHERE id=1 AND owner=? RETURNING id`).bind(owner).first();
     return r?respond({active:false}):forbidden();
   }
   if(path==='/status')return result(await db.prepare(`SELECT ${fields} FROM device WHERE id=1 AND owner=?`).bind(owner).first());
@@ -198,7 +220,7 @@ async function api(req,env){
     .bind(owner,sub,JSON.stringify(config),ts,ts+60,ts,owner,invite,ts).first();
   return result(row);
 }
-export {webPush,cleanConfig,endpoint,seal,open,dispatch,due,validateSub};
+export {webPush,cleanConfig,endpoint,seal,open,dispatch,due,validateSub,failureReason};
 export default {
   async fetch(request,env){
     try{return await api(request,env)}

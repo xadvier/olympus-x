@@ -1,4 +1,4 @@
-# Project Olympus X · v0.4.3
+# Project Olympus X · v0.4.4
 
 **Semper Melior**
 
@@ -82,6 +82,7 @@ Rehab Day 1 is the initial workout. January 2027 is an editable reference month.
 | Hypertrophy | Push, Pull, Legs | 26, 24, 24 |
 | Calibration | Upper | 12 |
 
+- **0.4.4** removes the optional push topic for iPhone compatibility. The status panel shows service errors separately from permission issues and refreshes when the app returns to the foreground.
 - **0.4.3** adds private, scheduled Web Push with a delayed test and notification links.
 - **0.4.2** adds Calisthenics, optional alerts and Food Log with a sample day.
 - **0.4.1** added daily recovery and an optional Apple Health Shortcut.
@@ -104,9 +105,9 @@ Publish the app files together at the same GitHub Pages path. The service worker
 
 ### Push service
 
-The Worker in `alerts/worker.mjs` uses a D1 binding named `DB` initialized with `alerts/schema.sql`, a `GUARD` rate limiter, and an every-minute cron trigger. Its secrets are `VAPID` (private P-256 signing JWK) and `WRAP` (base64url-encoded 32-byte encryption key). Store them only in Cloudflare. The app uses the corresponding public key. The pairing code is 12 random bytes represented as lowercase hex. Only its base64url SHA-256 digest and expiry are stored for enrollment. Never commit real codes or device tokens.
+For an existing 0.4.3 database run `ALTER TABLE device ADD COLUMN last_reason TEXT` once before deploying the updated Worker. This stores only recognized provider error codes. Keep the existing signing and encryption keys. The Worker in `alerts/worker.mjs` uses a D1 binding named `DB` initialized with `alerts/schema.sql`, a `GUARD` rate limiter, and an every-minute cron trigger. Its secrets are `VAPID` (private P-256 signing JWK) and `WRAP` (base64url-encoded 32-byte encryption key). Store them only in Cloudflare. The app uses the corresponding public key. The pairing code is 12 random bytes represented as lowercase hex. Only its base64url SHA-256 digest and expiry are stored for enrollment. Never commit real codes or device tokens.
 
-Run `node alerts/test.mjs` with a recent Node.js supporting node:sqlite to simulate a device, a successful encrypted delivery and an expired subscription. It never contacts a push provider. The expected expired subscription prints status 410. Run `node recovery-tests.cjs` for recovery data checks.
+Run `node alerts/test.mjs` with a recent Node.js supporting node:sqlite to simulate a device, a successful encrypted delivery and an expired subscription. It never contacts a push provider. The simulated rejection and expired subscription print status 400 and 410. Run `node recovery-tests.cjs` for recovery data checks.
 
 ## Further reading
 
