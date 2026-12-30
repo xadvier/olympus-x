@@ -115,9 +115,9 @@ for(const [,filename] of page.matchAll(/(?:href|src)="([^"]+)"/g)){
   assert(worker.includes("'./"+filename+"'"),filename+' offline');
   assert(fs.existsSync(path.join(root,filename.split('?')[0])));
 }
-assert.match(worker,/v0\.4\.2/);
+assert.match(worker,/v0\.4\.3/);
 assert.match(source,/olympusX\.v2/);
-for(const version of ['0.2.0','0.3.0','0.4.0','0.4.1','0.4.2']){
+for(const version of ['0.2.0','0.3.0','0.4.0','0.4.1','0.4.2','0.4.3']){
   const restored=parse(JSON.stringify({app:'olympus-x',version,data:s}));
   assert.equal(restored.sessions.length,s.sessions.length);
 }
@@ -268,7 +268,7 @@ const mockStorage=new Map([['olympusX.roundAlerts','banner']]);
 const nodes={modal:{open:false},'daily-alert':{hidden:true,innerHTML:''}};
 const sampleApp={daily:D.fresh()};
 const context={
-  OXDaily:D,s:sampleApp,nowDay:()=>key,Date:class{toTimeString(){return hhmm+':00'}},
+  OXPush:{active:()=>false,sync(){}},OXDaily:D,s:sampleApp,nowDay:()=>key,Date:class{toTimeString(){return hhmm+':00'}},
   icon:()=>'',page:'home',document:{hidden:false,addEventListener(){}},window:{addEventListener(){}},
   navigator:{},outOfDate:false,storageBlocked:false,$:x=>nodes[x],
   localStorage:{getItem:k=>mockStorage.get(k),setItem:(k,v)=>mockStorage.set(k,v)},
@@ -286,3 +286,84 @@ context.document.hidden=false;nodes.modal.open=true;tickAlerts();assert.equal(ba
 nodes.modal.open=false;tickAlerts();assert.equal(banner.hidden,false);assert.match(banner.innerHTML,/Round 3 is due/);
 banner.hidden=true;D.mark(sampleApp.daily,key,3,'done');hhmm='15:00';tickAlerts();assert.equal(banner.hidden,true);
 console.log('OK: foreground alert timing, no duplicates, skips, visible return, active dialogs, completion');
+// Push receives only a fixed slot. Even a malformed payload must display a visible notification.
+(async()=>{
+  const handlers={},captured=[],opened=[],focus=[],scope='https://xadvier.github.io/olympus-x/';
+  let clients=[];
+  const sw={registration:{scope,showNotification:async(title,options)=>{captured.push({title,...options})}},
+    addEventListener:(name,fn)=>{handlers[name]=fn},
+    clients:{matchAll:async()=>clients,openWindow:async url=>opened.push(url)}};
+  vm.runInNewContext(worker,{self:sw,URL});
+  async function trigger(type,params){
+    let done;handlers[type]({...params,waitUntil:p=>{done=p}});
+    assert.ok(done);await done;
+  }
+  for(let i=0;i<12;i++){
+    await trigger('push',{data:{json:()=>({slot:i})}});
+    const notice=captured.at(-1);
+    assert.ok(notice.body&&notice.title);
+    const page=i<4||i===11?'#calisthenics':i===4||i===8?'':i<=7?'#food':i===9?'recovery.html':'#progress';
+    await trigger('notificationclick',{notification:{...notice,close(){}}});
+    assert.equal(opened.at(-1),scope+page);
+  }
+  await trigger('push',{data:null});
+  assert.equal(captured.length,13);
+  clients=[{url:scope+'#food-demo',focus:async()=>{},postMessage:msg=>focus.push(msg.open)}];
+  await trigger('notificationclick',{notification:{data:{page:'daily'},close(){}}});
+  assert.deepEqual(focus,['calisthenics']);
+  assert.equal(opened.length,12);
+  const source=fs.readFileSync(path.join(root,'notifications.js'),'utf8');
+  const env={...context,isSecureContext:true,esc:v=>v,s:{daily:D.fresh()},navigator:{userAgent:'iPhone'},matchMedia:()=>({matches:false})};
+  vm.runInNewContext(source+'\nthis.push=OXPush',env);
+  const prefs=env.push.defaults();
+  const off=env.push.panel();
+  assert.ok(off.includes('Add to Home Screen'));
+  assert.equal((off.match(/type="checkbox"/g)||[]).length,11);
+  assert.equal((off.match(/ checked/g)||[]).length,4);
+  assert.deepEqual(Array.from(env.push.config(prefs).times),['09:00','11:00','13:00','15:00',...Array(7).fill(null)]);
+  D.mark(env.s.daily,key,0,'done');D.mark(env.s.daily,key,2,'skip');
+  assert.equal(env.push.config(prefs).mute,5);
+  D.mark(env.s.daily,key,0,'undo');
+  assert.equal(env.push.config(prefs).mute,4);
+  assert.deepEqual(Object.keys(env.push.config(prefs)).sort(),['day','mute','times','zone']);
+  console.log('OK: all 12 push routes, invalid payload fallback, existing window, iPhone prompt, opt-in defaults and mute sync');
+  // Use a simulated Home Screen installation. No actual phone or cloud calls.
+  const storage=new Map(),calls=[],traces=[];
+  const fakeForm={elements:{namedItem:()=>({value:'d'.repeat(24)})},querySelectorAll:()=>[]};
+  const status={classList:{toggle(){}},hidden:true};
+  const controls={modal:{open:true,querySelectorAll:()=>[]},'push-form':fakeForm,'push-status':status,'daily-alert':{hidden:false}};
+  const subscription={toJSON:()=>({endpoint:'simulated'}),unsubscribe:async()=>traces.push('unsubscribed')};
+  let sub=null;
+  const manager={getSubscription:async()=>sub,subscribe:async options=>{
+    assert.ok(options.userVisibleOnly&&options.applicationServerKey.length===65);
+    traces.push('subscribed');return sub=subscription;
+  }};
+  const permissions={permission:'default',async requestPermission(){traces.push('requested');return this.permission='granted'}};
+  Object.assign(env,{localStorage:{setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)},crypto,Uint8Array,atob,btoa,
+    setTimeout,clearTimeout,AbortController,Notification:permissions,window:{Notification:permissions,PushManager:{}},
+    navigator:{userAgent:'iPhone',standalone:true,serviceWorker:{getRegistration:async()=>({active:true,pushManager:manager})}},
+    FormData:class{has(key){return /^enable[0-3]$/.test(key)}get(){return '08:30'}},
+    $:id=>controls[id],diary:{alerts(){}},tell(){},fetch:async(url,opts)=>{
+      calls.push([url.split('/').pop(),JSON.parse(opts.body)]);
+      return {ok:true,json:async()=>({active:true,test:'queued'})};
+    }});
+  env.push.bind();
+  fakeForm.onsubmit({preventDefault(){}});
+  assert.deepEqual(traces,['requested']);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(env.push.active(),status.textContent);
+  assert.deepEqual(traces,['requested','subscribed']);
+  assert.equal(calls[0][0],'sync');
+  assert.ok(calls[0][1].device.length===43);
+  assert.match(status.textContent,/Test queued/);
+  assert.equal(storage.get('olympusX.push.v1').includes('d'.repeat(24)),false);
+  await env.push.sync();assert.equal(calls.length,1);
+  D.mark(env.s.daily,key,1,'done');
+  await env.push.sync();assert.equal(calls[1][1].config.mute,6);
+  assert.ok(!Object.hasOwn(calls[1][1],'code'));
+  await env.push.disable();
+  assert.ok(!env.push.active());
+  assert.equal(calls[2][0],'off');
+  assert.equal(traces.at(-1),'unsubscribed');
+  console.log('OK: simulated pairing, user gesture, subscription, delayed test UI, schedule sync and disconnect');
+})().catch(err=>{console.error(err);process.exitCode=1});

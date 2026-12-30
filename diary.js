@@ -13,13 +13,13 @@ const diary=(()=>{
     if(!keep){selected=nowDay();today=selected}
     if(dest!=='food')example=null;
     const hash=dest==='daily'?'#calisthenics':dest==='food'?(example?'#food-demo':'#food'):'';
-    if(location.hash!==hash&&(!location.hash||/^#(calisthenics|food|food-demo)$/.test(location.hash))){
+    if(location.hash!==hash&&(!location.hash||/^#(calisthenics|food|food-demo|progress)$/.test(location.hash))){
       history.replaceState(null,'',location.pathname+location.search+hash);
     }
   }
   function initial(){
     example=location.hash==='#food-demo'?D.example():null;
-    return location.hash==='#calisthenics'?'daily':example||location.hash==='#food'?'food':'home';
+    return location.hash==='#calisthenics'?'daily':example||location.hash==='#food'?'food':location.hash==='#progress'?'progress':'home';
   }
   function dayBar(){
     return `<div class="daybar">${iconBtn('prev','left','Previous day')}
@@ -57,9 +57,9 @@ const diary=(()=>{
           `<div class="round-actions"><button data-daily="done" data-i="${i}" aria-label="Done round ${i+1}">Done</button>
           <button data-daily="skip" data-i="${i}" aria-label="Skip round ${i+1}">Skip</button></div>`}
       </div>`}).join('');
-    const alerts=alertMode();
+    const alerts=OXPush.active()?'push':alertMode();
     return surface('Calisthenics',iconBtn('alerts','bell','Daily alerts')+iconBtn('schedule','edit','Edit daily schedule'),
-      dayBar()+hero+`<button class="ox-alert-link" data-daily="alerts">${icon('bell')} Daily alerts<span>${alerts==='off'?'Off':alerts==='system'?'On · app open':'In app'} ${icon('right')}</span></button>`,
+      dayBar()+hero+`<button class="ox-alert-link" data-daily="alerts">${icon('bell')} Daily alerts<span>${alerts==='push'?'Push on':alerts==='off'?'Off':alerts==='system'?'On · app open':'In app'} ${icon('right')}</span></button>`,
       `<div class="round-head line"><h2>Rounds</h2><small>${t.skip} skipped · ${4-t.skip-t.done} pending</small></div>
       ${rows}<p class="hint sm">Tap a time to log different reps. Skip leaves your totals unchanged.</p>
       <button class="plain full sm" data-daily="schedule">${icon('time')} Edit daily schedule</button>`);
@@ -68,6 +68,7 @@ const diary=(()=>{
     D.mark(data(),selected,i,status,push,squat);
     if($('modal').open)closeModal();
     const ok=save();
+    if(ok)OXPush.sync();
     navigate('daily',true);
     dismiss();
     if(ok)tell(status==='undo'?'Round reset':status==='skip'?'Round skipped':'Round logged');
@@ -97,7 +98,7 @@ const diary=(()=>{
       data().schedule=plan;
       const current=data().days[nowDay()];if(current)current.plan=D.schedule(plan);
       const saved=save();changeDay(nowDay());dismiss();
-      if(saved)tell('Schedule updated');
+      if(saved){OXPush.sync();tell('Schedule updated')}
     };
   }
   const labels={kcal:'Calories',protein:'Protein',carbs:'Carbs',fat:'Fat'};
@@ -214,13 +215,14 @@ const diary=(()=>{
   }
   function alerts(){
     const mode=alertMode();
-    show('Daily alerts',`<p class="hint">Olympus checks your four local times while the app is open and visible. On return it can show the latest pending round. Done and skipped rounds are silent.</p>
+    const fallback=OXPush.active()?'':`<details class="side-info" id="local-options" ${mode!=='off'?'open':''}><summary class="summary">When the app is open</summary><p class="hint">Olympus checks your four local times while the app is open and visible. On return it can show the latest pending round. Done and skipped rounds are silent.</p>
       <div class="stack space ox-modes">
         ${[['off','Off'],['banner','In-app banner'],['system','Banner + device alert']].map(([k,v])=>`<button class="secondary" data-daily="mode-${k}" aria-pressed="${k===mode}" ${k==='system'&&!canNotify()?'disabled':''}>${v}${mode===k?icon('ok'):''}</button>`).join('')}
         <p class="hint" id="alert-hint" role="status">${canNotify()?'Choosing device alerts sends a test notification.':'For device alerts on iPhone, open the app from your Home Screen and allow notifications if supported.'}</p>
       </div>
-      <div class="side-info"><h3>When Olympus is closed</h3><p class="hint sm">Keep Apple Reminders for scheduled lock-screen alerts. They are independent of this log. Changing times or tapping Done here does not update Reminders.</p></div>
-      <button class="plain full sm" data-action="close">Close</button>`);
+      </details>`;
+    show('Smart notifications',OXPush.panel()+fallback+'<button class="plain full sm" data-action="close">Close</button>');
+    OXPush.bind();
   }
   function dismiss(){$('daily-alert').hidden=true}
   async function setMode(mode){
@@ -239,6 +241,8 @@ const diary=(()=>{
     }catch{tell('Could not save alerts');return}
     dismiss();alerts();
     if(page==='daily')$('main').innerHTML=calisthenics();
+    if(!$('alert-hint'))return;
+    $('local-options').open=true;
     $('alert-hint').textContent=message||(mode==='off'?'Alerts are off.':'In-app banners are on.');
   }
   function checkAlerts(){
@@ -249,7 +253,7 @@ const diary=(()=>{
       dismiss();if((page==='daily'||page==='food')&&!example&&selected===today)changeDay(date);
       today=date;
     }
-    if(mode==='off'){dismiss();return}
+    if(mode==='off'||OXPush.active()){dismiss();return}
     const i=D.due(log,now);
     if(i<0){dismiss();return}
     const time=log.plan.times[i];
@@ -294,16 +298,26 @@ const diary=(()=>{
       }
     });
     if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
-      if(e.data?.open==='calisthenics'&&!$('modal').open)openDaily();
+      if($('modal').open||page==='work'||page==='journal'&&dirty)return;
+      const dest=e.data?.open;
+      if(dest==='calisthenics')openDaily();
+      if(dest==='food'){example=null;navigate('food')}
+      if(dest==='home'||dest==='progress')navigate(dest);
     });
     window.addEventListener('hashchange',()=>{
       if($('modal').open)return;
-      const dest=initial();if(dest==='daily'||dest==='food')navigate(dest);
+      const dest=initial();if(dest==='daily'||dest==='food'||dest==='progress')navigate(dest);
     });
-    document.addEventListener('visibilitychange',checkAlerts);
+    window.addEventListener('online',OXPush.sync);
+    window.addEventListener('pageshow',OXPush.sync);
+    document.addEventListener('visibilitychange',()=>{
+      checkAlerts();
+      if(!document.hidden)OXPush.sync();
+    });
+    OXPush.sync();
     window.addEventListener('pageshow',checkAlerts);
     setInterval(checkAlerts,12000);
     checkAlerts();
   }
-  return {init,initial,updatePage,calisthenics,nutrition};
+  return {init,initial,updatePage,calisthenics,nutrition,alerts};
 })();

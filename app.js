@@ -656,16 +656,18 @@ function saveJournal(f){
   dirty=false;const ok=save();navigate('home');if(ok)tell('Journal updated');
 }
 function settings(){
-  show('Olympus X',`<div class="kicker">v0.4.2 · Calisthenics & Food Log</div>${pledge}
+  show('Olympus X',`<div class="kicker">v0.4.3 · Smart notifications</div>${pledge}
+    <button class="secondary full space" data-daily="alerts">${icon('bell')} Smart notifications</button>
     <label class="line side-info">${icon('sound')} Rest timer alert<input type="checkbox" id="sound" ${s.sound?'checked':''}></label>
     <p class="hint sm">Sound and vibration depend on your browser. The timer catches up when you reopen the app.</p>
     <button class="plain" data-action="equipment">${icon('db')} My equipment</button>
     <button data-action="month" class="plain">${icon('date')} Cycle start · ${monthLabel(s.month)}</button>
-    <div class="side-info"><h3>My data</h3><p class="hint sm">Data stays in this browser. Export a backup before changing devices or web addresses. It includes your journal, measurements, calisthenics and food log. Recovery readings are saved separately and excluded from this backup.</p>
+    <div class="side-info"><h3>My data</h3><p class="hint sm">Your logs stay in this browser. Optional push reminders sync alert settings only. Export a backup before changing devices or web addresses. It includes your journal, measurements, calisthenics and food log. Recovery readings are saved separately and excluded from this backup.</p>
     <button class="secondary full space" data-action="export">${icon('save')} Export JSON backup</button>
     <button class="secondary full sm" data-action="import">Import v0.2–v0.4 backup</button>
     ${s.legacy?'<p class="hint sm">Records from v0.1.0 were imported.</p>':''}
     </div><div class="side-info"><h3>Release notes</h3>
+    <p class="hint sm"><b>0.4.3</b> · Scheduled Lock Screen alerts, a private pairing code and a test notification.</p>
     <p class="hint sm"><b>0.4.2</b> · Calisthenics rounds, optional open-app alerts and Food Log with an editable sample day.</p>
     <p class="hint sm"><b>0.4.1</b> · Daily recovery dashboard, Shortcut import and optional summary.</p>
     <p class="hint sm"><b>0.4.0</b> · Muscle map, program switcher, left and right reps, quick controls, exercise notes and equipment swaps.</p>
@@ -675,7 +677,7 @@ function settings(){
     <button class="plain danger space" data-action="erase">Erase local data</button>`);
 }
 function download(){
-  const data=JSON.stringify({app:'olympus-x',version:'0.4.2',saved:new Date().toISOString(),data:s},null,2);
+  const data=JSON.stringify({app:'olympus-x',version:'0.4.3',saved:new Date().toISOString(),data:s},null,2);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.download='Olympus-X-'+nowDay()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
@@ -761,7 +763,7 @@ $('restore').onchange=async e=>{
     if(!restored.daily&&s.daily)restored.daily=s.daily;
     confirmBox('Import backup',`This replaces data in this browser with ${restored.sessions.length} saved workouts, ${Object.keys(restored.drafts).length} in progress, ${restored.journal.length} journal entries and ${restored.checkins.length} check-ins. ${dailyInfo} Export your current data first.`,'Import',()=>{
       const old=s;s=restored;if(!save()){s=old;return}
-      dirty=false;currentZone=-1;lastDay.clear();navigate('home');tell('Backup imported');
+      dirty=false;currentZone=-1;lastDay.clear();OXPush.sync();navigate('home');tell('Backup imported');
     });
   }catch{show('Incompatible file','<p>Choose an Olympus X v0.2–v0.4 JSON backup. Your records are unchanged.</p>')}
 };
@@ -770,8 +772,9 @@ const actions={
   ready:stopTimer,undo:()=>confirmBox('Undo set','This removes the last set of this exercise.','Undo',undo),
   'undo-rest':undo,resume:()=>{const a=active();delete a.skip[a.i];save();navigate('work')},
   export:download,import:()=>$('restore').click(),
-  erase:()=>confirmBox('Erase Olympus X data','This permanently deletes your workouts, settings, measurements, calisthenics, food log, recovery readings and journal in this browser, including previous calibration data.','Erase everything',()=>{
-    try{localStorage.removeItem('olympusX.roundAlerts');localStorage.removeItem('olympusX.roundSeen');localStorage.removeItem('olympusX.recovery.v1');localStorage.removeItem('olympusState');localStorage.removeItem(KEY);location.reload()}catch{alertStorage('Unable to erase local data.')}
+  erase:()=>confirmBox('Erase Olympus X data','This permanently deletes your workouts, settings, measurements, calisthenics, food log, recovery readings and journal in this browser, including previous calibration data. Push will be disconnected. Pairing again requires a new private code.','Erase everything',async()=>{
+    try{await OXPush.disable()}catch{tell('Reconnect to the internet and turn off push first. Your data is still here.');return}
+    try{localStorage.removeItem('olympusX.push.v1');localStorage.removeItem('olympusX.roundAlerts');localStorage.removeItem('olympusX.roundSeen');localStorage.removeItem('olympusX.recovery.v1');localStorage.removeItem('olympusState');localStorage.removeItem(KEY);location.reload()}catch{alertStorage('Unable to erase local data.')}
   })
 };
 document.addEventListener('click',e=>{
